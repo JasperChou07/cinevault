@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CineVault · 电影海报馆</title>
+<meta name="description" content="首页自动展示豆瓣热门/最新/高分电影，支持片名关键词搜索，海报即时呈现。" />
+<style>
+  :root {
+    --bg: #0a0b10;
+    --panel: #14161f;
+    --line: rgba(255,255,255,.09);
+    --ink: #f2f3f7;
+    --ink-2: #a3a9bb;
+    --ink-3: #6c7389;
+    --gold: #e8b34b;
+    --gold-soft: rgba(232,179,75,.14);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 520px at 50% -12%, rgba(232,179,75,.10), transparent 60%),
+      radial-gradient(800px 500px at 92% 8%, rgba(90,120,255,.10), transparent 62%),
+      var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; }
+
+  header {
+    position: sticky; top: 0; z-index: 30;
+    backdrop-filter: blur(14px);
+    background: linear-gradient(to bottom, rgba(10,11,16,.92), rgba(10,11,16,.72));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bar { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 20px; }
+
+  .brand { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .reel {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(140deg, var(--gold), #b9822c);
+    display: grid; place-items: center; color: #1a1206;
+  }
+  .reel svg { width: 18px; height: 18px; }
+  .brand b { font-size: 16px; letter-spacing: .06em; }
+  .brand small { display: block; font-size: 10.5px; color: var(--ink-3); letter-spacing: .18em; }
+
+  .searchbox { position: relative; flex: 1; max-width: 560px; margin-left: auto; }
+  .searchbox svg.ico {
+    position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+    width: 17px; height: 17px; color: var(--ink-3); pointer-events: none;
+  }
+
+  #q {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    background: rgba(255,255,255,.055); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 84px 12px 42px; outline: none;
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+  #q::placeholder { color: var(--ink-3); }
+  #q:focus {
+    background: rgba(255,255,255,.085);
+    border-color: rgba(232,179,75,.55);
+    box-shadow: 0 0 0 4px rgba(232,179,75,.10);
+  }
+
+  .kbd {
+    position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+    font-size: 11px; color: var(--ink-3); border: 1px solid var(--line);
+    border-radius: 6px; padding: 2px 6px; background: rgba(255,255,255,.04); pointer-events: none;
+  }
+
+  .clear-btn {
+    position: absolute; right: 52px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border: 0; border-radius: 50%;
+    background: rgba(255,255,255,.1); color: var(--ink-2); cursor: pointer;
+    display: none; place-items: center; font-size: 13px; line-height: 1;
+  }
+  .clear-btn.show { display: grid; }
+  .clear-btn:hover { background: rgba(255,255,255,.2); color: #fff; }
+
+  .hero { padding: 52px 0 26px; }
+  .hero h1 { margin: 0 0 10px; font-size: clamp(26px, 3.4vw, 40px); letter-spacing: -.02em; line-height: 1.2; }
+  .hero h1 em {
+    font-style: normal;
+    background: linear-gradient(100deg, var(--gold), #f5d98a 55%, #c99a3e);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.7; max-width: 720px; }
+
+  .hero-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
+  .ai-cta {
+    display: inline-flex; align-items: center; gap: 9px; border: 0; border-radius: 999px;
+    padding: 13px 24px; font: inherit; font-size: 14.5px; font-weight: 700; color: #21170a;
+    cursor: pointer; background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    box-shadow: 0 14px 34px rgba(232,179,75,.28);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .ai-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(232,179,75,.4); }
+  .ai-cta svg { width: 17px; height: 17px; }
+  .hero-cta-note { font-size: 12.5px; color: var(--ink-3); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 14px; }
+  .chips button {
+    font: inherit; font-size: 12.5px; color: var(--ink-2);
+    background: rgba(255,255,255,.045); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 16px; cursor: pointer; transition: all .18s ease;
+  }
+  .chips button:hover { color: var(--ink); border-color: rgba(255,255,255,.2); }
+  .chips button.active {
+    color: #21170a; background: linear-gradient(135deg, var(--gold), #d9a23d);
+    border-color: transparent; font-weight: 600;
+  }
+  .chips[hidden] { display: none; }
+
+  .chips.sub { margin: 0 0 16px; gap: 6px; }
+  .chips.sub button { padding: 5px 13px; font-size: 12px; }
+  .chips.sub button.active {
+    color: #f4e2ba; background: var(--gold-soft);
+    border-color: rgba(232,179,75,.5); font-weight: 500;
+  }
+
+  .status {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    color: var(--ink-3); font-size: 12.5px; padding: 6px 0 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .status b { color: var(--gold); font-size: 14px; font-weight: 600; }
+  .status .online { color: #7fb8a4; }
+  .status .offline { color: #b08a6a; }
+  .status .prov {
+    display: none; margin-left: auto; font-size: 12px; color: var(--ink-2);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+    background: rgba(255,255,255,.04);
+  }
+  .status .prov.live { color: #8fd0b8; border-color: rgba(127,184,164,.35); }
+  .status .prov.down { color: #b08a6a; border-color: rgba(176,138,106,.35); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+    gap: 22px 20px; padding-top: 26px;
+  }
+
+  .card {
+    position: relative;
+    animation: enter .42s cubic-bezier(.2,.7,.3,1) both; animation-delay: var(--d, 0ms);
+  }
+
+  .fav {
+    position: absolute; top: 38px; right: 10px; z-index: 2;
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(8,10,14,.55); color: rgba(255,255,255,.78);
+    font-size: 14px; line-height: 1; cursor: pointer;
+    display: grid; place-items: center; backdrop-filter: blur(4px);
+    transition: color .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .fav:hover { color: #fff; border-color: rgba(232,179,75,.55); }
+  .fav.on {
+    color: #1c1408; background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    border-color: transparent;
+  }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(14px) scale(.985); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .poster {
+    position: relative; display: block; width: 100%; aspect-ratio: 2 / 3;
+    padding: 0; border: 1px solid rgba(255,255,255,.10); border-radius: var(--radius);
+    overflow: hidden; cursor: pointer; background: var(--panel); color: inherit; text-align: left;
+    transition: transform .28s cubic-bezier(.2,.7,.3,1), box-shadow .28s ease, border-color .28s ease;
+    box-shadow: 0 10px 26px rgba(0,0,0,.38);
+  }
+  .poster:hover, .poster:focus-visible {
+    transform: translateY(-6px); border-color: rgba(232,179,75,.45);
+    box-shadow: 0 22px 46px rgba(0,0,0,.55), 0 0 0 1px rgba(232,179,75,.18);
+    outline: none;
+  }
+
+  .art { position: absolute; inset: 0; }
+  .art svg { width: 100%; height: 100%; display: block; }
+
+  /* 真实海报覆盖在程序化海报之上，加载失败即移除，露出兜底 */
+  .p-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0; transition: opacity .35s ease;
+  }
+  .p-img.loaded { opacity: 1; }
+
+  .scrim {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, transparent 30%, transparent 46%, rgba(0,0,0,.86) 100%);
+  }
+
+  .p-top {
+    position: absolute; top: 11px; left: 12px; right: 40px;
+    font-size: 10.5px; letter-spacing: .09em; color: rgba(255,255,255,.78);
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+
+  .rating {
+    position: absolute; top: 9px; right: 10px;
+    font-size: 11px; font-weight: 600; color: #1c1408;
+    background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    border-radius: 6px; padding: 3px 6px; letter-spacing: .02em;
+  }
+
+  .p-bottom { position: absolute; left: 13px; right: 13px; bottom: 12px; }
+  .p-title {
+    display: block; font-size: clamp(14px, 1.3vw, 17px); font-weight: 700;
+    line-height: 1.3; letter-spacing: -.01em; text-shadow: 0 2px 10px rgba(0,0,0,.6);
+  }
+  .p-en {
+    display: block; margin-top: 4px; font-size: 9.5px; letter-spacing: .14em;
+    color: rgba(255,255,255,.55); text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .p-director {
+    display: block; margin-top: 6px; font-size: 10.5px; line-height: 1.45;
+    color: rgba(255,255,255,.68);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .p-director + .p-director { margin-top: 1px; color: rgba(255,255,255,.52); }
+
+  mark { background: transparent; color: var(--gold); font-weight: inherit; }
+
+  .empty { grid-column: 1 / -1; text-align: center; padding: 70px 20px 60px; color: var(--ink-3); }
+  .empty .ico {
+    width: 52px; height: 52px; margin: 0 auto 16px; border-radius: 14px;
+    display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--line);
+  }
+  .empty .ico svg { width: 24px; height: 24px; }
+  .empty h3 { margin: 0 0 8px; color: var(--ink); font-size: 15px; }
+  .empty p { margin: 0 0 18px; font-size: 13px; }
+  .sugg { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .sugg button {
+    font: inherit; font-size: 12.5px; color: var(--ink-2);
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 13px; cursor: pointer;
+  }
+  .sugg button:hover { color: var(--gold); border-color: rgba(232,179,75,.4); }
+  .recent-hint { margin: 20px 0 10px; font-size: 12px; color: var(--ink-3); }
+
+  .scroll-trigger { height: 1px; }
+  .scroll-trigger[hidden] { display: none; }
+  .sentinel {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 26px 0 10px; color: var(--ink-3); font-size: 12.5px;
+  }
+  .sentinel[hidden] { display: none; }
+
+  .more-wrap { display: flex; justify-content: center; padding: 28px 0 8px; }
+  .more-wrap[hidden] { display: none; }
+  .more-wrap button {
+    font: inherit; font-size: 13px; color: var(--ink-2);
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    border-radius: 999px; padding: 10px 26px; cursor: pointer; transition: all .18s ease;
+  }
+  .more-wrap button:hover:not(:disabled) {
+    color: var(--gold); border-color: rgba(232,179,75,.45); background: var(--gold-soft);
+  }
+  .more-wrap button:disabled { opacity: .55; cursor: default; }
+
+  .spin {
+    display: inline-block; width: 12px; height: 12px; vertical-align: -2px;
+    border: 2px solid rgba(232,179,75,.25); border-top-color: var(--gold);
+    border-radius: 50%; animation: rot .8s linear infinite; margin-right: 6px;
+  }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+    padding: 24px; background: rgba(5,6,9,.78); backdrop-filter: blur(8px);
+    opacity: 0; pointer-events: none; transition: opacity .22s ease;
+  }
+  .modal.open { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    display: grid; grid-template-columns: 260px 1fr; gap: 0;
+    width: min(760px, 100%); max-height: min(86vh, 720px);
+    background: #12141c; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 20px; overflow: hidden; box-shadow: 0 40px 90px rgba(0,0,0,.7);
+    transform: translateY(10px) scale(.99); transition: transform .24s cubic-bezier(.2,.7,.3,1);
+  }
+  .modal.open .sheet { transform: none; }
+
+  .sheet .poster-shell { position: relative; min-height: 400px; background: var(--panel); }
+  .sheet .poster-shell .art { position: absolute; inset: 0; }
+  .sheet .poster-shell .scrim { background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.8)); }
+
+  .sheet .info { padding: 26px 26px 24px; overflow-y: auto; position: relative; }
+  .sheet h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.02em; line-height: 1.25; padding-right: 34px; }
+  .sheet .en {
+    margin: 0 0 16px; font-size: 11px; letter-spacing: .16em;
+    color: var(--ink-3); text-transform: uppercase;
+  }
+
+  .meta-rows { display: grid; gap: 0; font-size: 13px; margin-bottom: 18px; border-top: 1px solid var(--line); }
+  .meta-rows div { display: flex; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .meta-rows dt { flex: 0 0 58px; color: var(--ink-3); font-size: 12px; }
+  .meta-rows dd { margin: 0; color: var(--ink); line-height: 1.55; }
+
+  .tagline {
+    font-size: 13px; line-height: 1.75; color: var(--ink-2);
+    border-left: 2px solid rgba(232,179,75,.5); padding-left: 12px; margin: 0 0 18px;
+    white-space: pre-line;
+  }
+
+  .intro {
+    margin: 0 0 18px; font-size: 12.5px; line-height: 1.75; color: var(--ink-3);
+    display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tags span { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+
+  .ext {
+    display: inline-block; margin-top: 18px; font-size: 12.5px;
+    color: var(--gold); text-decoration: none;
+    border: 1px solid rgba(232,179,75,.35); border-radius: 8px; padding: 7px 12px;
+    transition: background .18s ease;
+  }
+  .ext:hover { background: var(--gold-soft); }
+
+  .close {
+    position: absolute; top: 12px; right: 12px; width: 30px; height: 30px;
+    border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.06);
+    color: var(--ink-2); font-size: 15px; line-height: 1; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .close:hover { color: #fff; background: rgba(255,255,255,.14); }
+
+  footer {
+    margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--ink-3);
+    display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+
+  /* 最近搜索 */
+  .recent-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 12px; }
+  .recent-row[hidden] { display: none; }
+  .recent-row > span { font-size: 11.5px; color: var(--ink-3); letter-spacing: .04em; }
+  .recent-row button {
+    font: inherit; font-size: 12px; color: var(--ink-2);
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  }
+  .recent-row button:hover { color: var(--gold); border-color: rgba(232,179,75,.4); }
+
+  /* 搜索骨架 */
+  .sk-card {
+    aspect-ratio: 2 / 3; border-radius: var(--radius); border: 1px solid var(--line);
+    background: linear-gradient(100deg, rgba(255,255,255,.04) 20%, rgba(255,255,255,.09) 38%, rgba(255,255,255,.04) 56%);
+    background-size: 240% 100%; animation: shimmer 1.25s linear infinite;
+  }
+  @keyframes shimmer { from { background-position: 140% 0; } to { background-position: -40% 0; } }
+
+  /* AI 选片顾问 */
+  .ai-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 55;
+    display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px;
+    padding: 12px 18px; font: inherit; font-size: 13.5px; font-weight: 600; color: #21170a;
+    cursor: pointer; background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    box-shadow: 0 14px 34px rgba(232,179,75,.28), 0 4px 14px rgba(0,0,0,.4);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .ai-fab:hover { transform: translateY(-2px); box-shadow: 0 20px 44px rgba(232,179,75,.36), 0 6px 18px rgba(0,0,0,.45); }
+  .ai-note { margin: -8px 0 14px; font-size: 12px; color: var(--ink-3); }
+  @keyframes aiGlow {
+    0%, 100% { box-shadow: 0 14px 34px rgba(232,179,75,.28), 0 4px 14px rgba(0,0,0,.4); }
+    50% { box-shadow: 0 16px 46px rgba(232,179,75,.55), 0 4px 14px rgba(0,0,0,.4); }
+  }
+  .ai-fab { animation: aiGlow 3.2s ease-in-out infinite; }
+  .ai-fab svg { width: 17px; height: 17px; }
+
+  .ai {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+    padding: 20px; background: rgba(5,6,9,.8); backdrop-filter: blur(10px);
+    opacity: 0; pointer-events: none; transition: opacity .22s ease;
+  }
+  .ai.open { opacity: 1; pointer-events: auto; }
+  .ai-sheet {
+    width: min(680px, 100%); max-height: min(88vh, 780px);
+    display: flex; flex-direction: column; background: #101218;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 20px; overflow: hidden;
+    box-shadow: 0 40px 90px rgba(0,0,0,.72);
+    transform: translateY(12px) scale(.99); transition: transform .24s cubic-bezier(.2,.7,.3,1);
+  }
+  .ai.open .ai-sheet { transform: none; }
+  .ai-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(232,179,75,.08), transparent);
+  }
+  .ai-title { display: flex; align-items: center; gap: 11px; }
+  .ai-badge {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: #21170a;
+    background: linear-gradient(140deg, #f3cf7d, var(--gold));
+  }
+  .ai-title b { display: block; font-size: 15px; }
+  .ai-title small { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-3); }
+  .ai-head .close { position: static; }
+  .ai-body { padding: 18px 20px 6px; overflow-y: auto; }
+  .ai-lead { margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+  .ai-group { margin-bottom: 14px; }
+  .ai-group > label { display: block; margin-bottom: 8px; font-size: 11.5px; letter-spacing: .08em; color: var(--ink-3); }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .ai-chips button {
+    font: inherit; font-size: 12.5px; color: var(--ink-2);
+    background: rgba(255,255,255,.045); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: all .16s ease;
+  }
+  .ai-chips button:hover { color: var(--ink); }
+  .ai-chips button.on {
+    color: #21170a; background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    border-color: transparent; font-weight: 600;
+  }
+  .ai-free { display: flex; gap: 8px; margin: 4px 0 16px; }
+  .ai-free input {
+    flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--ink);
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    border-radius: 10px; padding: 11px 12px; outline: none;
+  }
+  .ai-free input:focus { border-color: rgba(232,179,75,.5); }
+  .ai-free button {
+    flex: none; font: inherit; font-size: 13px; font-weight: 600; color: #21170a;
+    background: linear-gradient(135deg, #f3cf7d, var(--gold));
+    border: 0; border-radius: 10px; padding: 0 18px; cursor: pointer;
+  }
+  .ai-free button:disabled { opacity: .55; cursor: default; }
+  .ai-thinking {
+    display: flex; align-items: center; gap: 9px; padding: 18px 2px 26px;
+    color: var(--ink-2); font-size: 13px;
+  }
+  .ai-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
+  .ai-item {
+    display: flex; gap: 13px; width: 100%; padding: 10px; border-radius: 14px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.035);
+    cursor: pointer; text-align: left; color: inherit; font: inherit;
+    transition: border-color .18s ease, background .18s ease;
+  }
+  .ai-item:hover { border-color: rgba(232,179,75,.4); background: rgba(255,255,255,.06); }
+  .ai-thumb {
+    position: relative; flex: none; width: 62px; aspect-ratio: 2 / 3;
+    border-radius: 9px; overflow: hidden; background: var(--panel);
+  }
+  .ai-thumb .art { position: absolute; inset: 0; }
+  .ai-thumb .art svg { width: 100%; height: 100%; display: block; }
+  .ai-thumb .p-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0; transition: opacity .3s ease;
+  }
+  .ai-thumb .p-img.loaded { opacity: 1; }
+  .ai-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 3px 0; }
+  .ai-info b { font-size: 14px; }
+  .ai-info em { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+  .ai-reason { margin-top: 3px; font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+  .ai-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 20px 16px; border-top: 1px solid var(--line);
+    font-size: 11px; color: var(--ink-3);
+  }
+  .ai-foot span:last-child { display: flex; gap: 8px; flex: none; }
+  .ai-foot button {
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--gold);
+    background: rgba(232,179,75,.1); border: 1px solid rgba(232,179,75,.3);
+    border-radius: 999px; padding: 7px 15px; cursor: pointer;
+  }
+  .ai-foot button[hidden] { display: none; }
+  .ai-foot button:hover { background: rgba(232,179,75,.18); }
+
+  @media (max-width: 560px) {
+    .ai-fab { right: 14px; bottom: 14px; padding: 11px 15px; }
+    .ai-sheet { max-height: 92vh; }
+    .ai-body { padding: 14px 14px 4px; }
+    .ai-free { flex-direction: column; }
+    .ai-free button { padding: 11px 18px; }
+  }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 0 16px 60px; }
+    .bar { padding: 12px 16px; gap: 12px; flex-wrap: wrap; }
+    .brand small { display: none; }
+    .searchbox { max-width: none; width: 100%; margin-left: 0; }
+    .kbd { display: none; }
+    .clear-btn { right: 10px; }
+    #q { padding-right: 40px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 14px; }
+    .hero { padding: 32px 0 18px; }
+    .sheet { grid-template-columns: 112px 1fr; max-height: 84vh; border-radius: 16px; }
+    .sheet .info { padding: 18px 16px; }
+    .sheet h2 { font-size: 19px; }
+    .meta-rows div { flex-direction: column; gap: 2px; }
+    .meta-rows dt { flex: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="brand">
+      <div class="reel" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="2.4"></circle>
+          <circle cx="12" cy="5.4" r="1.5"></circle>
+          <circle cx="12" cy="18.6" r="1.5"></circle>
+          <circle cx="5.4" cy="12" r="1.5"></circle>
+          <circle cx="18.6" cy="12" r="1.5"></circle>
+        </svg>
+      </div>
+      <div>
+        <b>CineVault</b>
+        <small>电影海报馆 · 豆瓣数据</small>
+      </div>
+    </div>
+
+    <div class="searchbox">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input id="q" type="search" placeholder="搜索片名或导演，如「沙丘」「诺兰」"
+             autocomplete="off" spellcheck="false" aria-label="搜索电影或导演" />
+      <button class="clear-btn" id="clearBtn" aria-label="清空搜索">✕</button>
+      <span class="kbd">/</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <h1>首页即<em>片单</em>，输入即搜索</h1>
+    <p>打开页面自动展示豆瓣电影榜单：「热门」按豆瓣标记热度排序，「最新」只看已开分的新上映影片，「高分」按评分排序。每张海报直接标出导演与主演，类型可多选，也可输入片名或导演名搜索，搜索结果支持排序；点海报右上角 ♡ 可收藏，右下角「AI 推荐」可按片单口味（高分老片 / 热门大片 / 新片）、心情和类型挑片。</p>
+    <div class="hero-cta">
+      <button type="button" class="ai-cta" id="aiHero">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"></path>
+          <path d="M18.5 15l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4z"></path>
+        </svg>
+        <span>AI 帮我选片</span>
+      </button>
+      <span class="hero-cta-note">按片单口味、心情、类型挑 6 部，不满意可以换一批</span>
+    </div>
+  </section>
+
+  <div class="chips" id="chips" role="group" aria-label="切换榜单">
+    <button data-mode="hot" class="active" aria-pressed="true">热门</button>
+    <button data-mode="new" aria-pressed="false">最新</button>
+    <button data-mode="top" aria-pressed="false">高分</button>
+    <button data-mode="fav" aria-pressed="false">收藏</button>
+  </div>
+
+  <div class="chips sub" id="genres" role="group" aria-label="按类型筛选（可多选）" title="最多同时选择 3 个类型">
+    <button data-genre="" class="active" aria-pressed="true">全部</button>
+    <button data-genre="剧情">剧情</button>
+    <button data-genre="喜剧">喜剧</button>
+    <button data-genre="动作">动作</button>
+    <button data-genre="爱情">爱情</button>
+    <button data-genre="科幻">科幻</button>
+    <button data-genre="悬疑">悬疑</button>
+    <button data-genre="犯罪">犯罪</button>
+    <button data-genre="动画">动画</button>
+    <button data-genre="战争">战争</button>
+    <button data-genre="奇幻">奇幻</button>
+    <button data-genre="恐怖">恐怖</button>
+    <button data-genre="纪录片">纪录片</button>
+    <button data-genre="家庭">家庭</button>
+    <button data-genre="冒险">冒险</button>
+    <button data-genre="历史">历史</button>
+    <button data-genre="音乐">音乐</button>
+    <button data-genre="传记">传记</button>
+    <button data-genre="武侠">武侠</button>
+    <button data-genre="灾难">灾难</button>
+    <button data-genre="惊悚">惊悚</button>
+  </div>
+
+  <div class="chips sub" id="sorts" role="group" aria-label="搜索结果排序" hidden>
+    <button data-sort="relevance" class="active" aria-pressed="true">相关度</button>
+    <button data-sort="rating" aria-pressed="false">评分</button>
+    <button data-sort="year" aria-pressed="false">年份</button>
+  </div>
+
+  <div class="recent-row" id="recentSearches" hidden></div>
+
+  <div class="status">
+    <span>共 <b id="count">0</b> 部影片</span>
+    <span id="hint"></span>
+    <span class="prov" id="provider"></span>
+  </div>
+
+  <main class="grid" id="grid" aria-live="polite"></main>
+
+  <div class="scroll-trigger" id="scrollTrigger" aria-hidden="true"></div>
+  <div class="sentinel" id="recentSentinel" hidden><span class="spin"></span>正在加载更多影片…</div>
+
+  <div class="more-wrap" id="moreWrap" hidden>
+    <button type="button" id="moreBtn">加载更多</button>
+  </div>
+
+  <footer>
+    <span>在线数据由豆瓣提供，仅作个人学习展示 · AI 推荐按片单口味与榜单排序生成 · 收藏保存在本机浏览器</span>
+    <span>按 <b>/</b> 快速搜索 · <b>Esc</b> 清空或关闭</span>
+  </footer>
+</div>
+
+<button class="ai-fab" id="aiFab" aria-haspopup="dialog" aria-controls="aiModal">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"></path>
+    <path d="M18.5 15l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4z"></path>
+  </svg>
+  <span>AI 推荐</span>
+</button>
+
+<div class="ai" id="aiModal" role="dialog" aria-modal="true" aria-label="AI 智能推荐">
+  <div class="ai-sheet">
+    <div class="ai-head">
+      <div class="ai-title">
+        <span class="ai-badge">AI</span>
+        <div><b>AI 选片顾问</b><small id="aiEngine">本地智能推荐</small></div>
+      </div>
+      <button class="close" id="aiClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="ai-body">
+      <div class="ai-step" id="aiStep">
+        <p class="ai-lead">告诉我你现在想看什么，我按你选的口味从豆瓣片单里挑 6 部，并说明推荐理由。</p>
+        <div class="ai-group">
+          <label>片单口味</label>
+          <div class="ai-chips" data-group="pick">
+            <button type="button" data-pick="balanced" class="on">均衡推荐</button>
+            <button type="button" data-pick="classic">高分老片</button>
+            <button type="button" data-pick="hot">热门大片</button>
+            <button type="button" data-pick="fresh">新片尝鲜</button>
+          </div>
+        </div>
+        <div class="ai-group">
+          <label>此刻心情</label>
+          <div class="ai-chips" data-group="mood">
+            <button type="button" data-mood="healing">治愈</button>
+            <button type="button" data-mood="brainy">烧脑</button>
+            <button type="button" data-mood="hype">热血</button>
+            <button type="button" data-mood="romance">浪漫</button>
+            <button type="button" data-mood="chill">轻松</button>
+            <button type="button" data-mood="epic">震撼</button>
+          </div>
+        </div>
+        <div class="ai-group">
+          <label>类型偏好（可选）</label>
+          <div class="ai-chips" data-group="genre">
+            <button type="button" data-genre="科幻">科幻</button>
+            <button type="button" data-genre="悬疑">悬疑</button>
+            <button type="button" data-genre="犯罪">犯罪</button>
+            <button type="button" data-genre="喜剧">喜剧</button>
+            <button type="button" data-genre="动画">动画</button>
+            <button type="button" data-genre="爱情">爱情</button>
+            <button type="button" data-genre="动作">动作</button>
+            <button type="button" data-genre="剧情">剧情</button>
+            <button type="button" data-genre="战争">战争</button>
+            <button type="button" data-genre="奇幻">奇幻</button>
+          </div>
+        </div>
+        <div class="ai-free">
+          <input id="aiInput" maxlength="60" placeholder="也可以直接说：适合周末一个人看的烧脑科幻" />
+          <button type="button" id="aiGo">开始推荐</button>
+        </div>
+      </div>
+      <div class="ai-result" id="aiResult" hidden></div>
+    </div>
+    <div class="ai-foot">
+      <span>基于豆瓣公开榜单生成，仅供选片参考</span>
+      <span>
+        <button type="button" id="aiReset" hidden>重新选择</button>
+        <button type="button" id="aiAgain" hidden>换一批</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="影片详情">
+  <div class="sheet">
+    <div class="poster-shell" id="mPoster"></div>
+    <div class="info">
+      <button class="close" id="mClose" aria-label="关闭">✕</button>
+      <h2 id="mTitle"></h2>
+      <p class="en" id="mEn"></p>
+      <dl class="meta-rows">
+        <div><dt>年份</dt><dd id="mYear"></dd></div>
+        <div><dt>导演</dt><dd id="mDirector"></dd></div>
+        <div><dt>主演</dt><dd id="mCast"></dd></div>
+        <div><dt>地区</dt><dd id="mRegion"></dd></div>
+        <div><dt>片长</dt><dd id="mDuration"></dd></div>
+      </dl>
+      <p class="tagline" id="mTagline"></p>
+      <p class="intro" id="mIntro"></p>
+      <div class="tags" id="mTags"></div>
+      <a class="ext" id="mLink" target="_blank" rel="noopener noreferrer" style="display:none">查看完整详情 →</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var PROVIDER_LABEL = { douban: "豆瓣", tmdb: "TMDB" };
+  var MODE_LABEL = {
+    hot: "豆瓣热度排序", "new": "豆瓣最新上映", top: "豆瓣高分", fav: "我的收藏"
+  };
+  var GENRES = ["剧情", "喜剧", "动作", "爱情", "科幻", "悬疑", "犯罪", "动画",
+    "战争", "奇幻", "恐怖", "纪录片", "家庭", "冒险", "历史", "音乐", "传记",
+    "武侠", "灾难", "惊悚"];
+  var SORTS = ["relevance", "rating", "year"];
+
+  /* 程序化海报用的配色与构图（仅在真实海报缺失/失败时显示） */
+  var PALETTES = [
+    ["#0b1026", "#1b2b5e", "#6f7fb8"], ["#123243", "#1f6b74", "#e7c98a"],
+    ["#2a0f14", "#7d2430", "#d3a15a"], ["#0d1a12", "#2c5237", "#a9c39a"],
+    ["#12062a", "#5b1a8a", "#e14b8a"], ["#1a0e07", "#7a3f16", "#e0a25c"],
+    ["#071521", "#12405e", "#b6d2e8"], ["#101411", "#33422f", "#b9c49b"]
+  ];
+  var ART_STYLES = ["sun", "orbit", "grid", "stripes", "peaks", "arcs", "dots"];
+
+  /* ============ DOM ============ */
+  var grid = document.getElementById("grid");
+  var input = document.getElementById("q");
+  var clearBtn = document.getElementById("clearBtn");
+  var chipsEl = document.getElementById("chips");
+  var genresEl = document.getElementById("genres");
+  var sortsEl = document.getElementById("sorts");
+  var moreWrap = document.getElementById("moreWrap");
+  var moreBtn = document.getElementById("moreBtn");
+  var scrollTrigger = document.getElementById("scrollTrigger");
+  var recentSentinel = document.getElementById("recentSentinel");
+  var countEl = document.getElementById("count");
+  var hintEl = document.getElementById("hint");
+  var providerBadge = document.getElementById("provider");
+  var modal = document.getElementById("modal");
+  var mPoster = document.getElementById("mPoster");
+  var mTitle = document.getElementById("mTitle");
+  var mEn = document.getElementById("mEn");
+  var mYear = document.getElementById("mYear");
+  var mDirector = document.getElementById("mDirector");
+  var mCast = document.getElementById("mCast");
+  var mRegion = document.getElementById("mRegion");
+  var mDuration = document.getElementById("mDuration");
+  var mIntro = document.getElementById("mIntro");
+  var mTagline = document.getElementById("mTagline");
+  var mTags = document.getElementById("mTags");
+  var mLink = document.getElementById("mLink");
+  var mClose = document.getElementById("mClose");
+  var recentRow = document.getElementById("recentSearches");
+  var aiFab = document.getElementById("aiFab");
+  var aiHero = document.getElementById("aiHero");
+  var aiModal = document.getElementById("aiModal");
+  var aiClose = document.getElementById("aiClose");
+  var aiStep = document.getElementById("aiStep");
+  var aiResult = document.getElementById("aiResult");
+  var aiInput = document.getElementById("aiInput");
+  var aiGo = document.getElementById("aiGo");
+  var aiAgain = document.getElementById("aiAgain");
+  var aiReset = document.getElementById("aiReset");
+  var aiEngine = document.getElementById("aiEngine");
+
+  var state = { query: "", mode: "hot", genres: [], sort: "relevance" };
+  var recent = {
+    items: [], status: "idle", provider: "", sortLabel: "", note: "", genres: [],
+    stale: false, empty: false, page: 1, hasMore: false, loadingMore: false
+  };
+  var remote = { items: [], status: "idle", provider: "", kind: "movie", person: "", stale: false, page: 1, hasMore: false, loadingMore: false };
+  var searchTimer = null;
+  var searchCtrl = null;
+  var searchSeq = 0;
+  var lastList = [];
+  var searchCache = new Map();
+
+  var SEARCH_KEY = "cinevault.searches.v1";
+  var history = readHistory();
+
+  var FAV_KEY = "cinevault.favorites.v1";
+  var FAV_MAX = 60;
+  var favorites = readFavorites();
+
+  function readFavorites() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter(function (m) { return m && m.id; }) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeFavorites() {
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(favorites.slice(0, FAV_MAX)));
+    } catch (e) { /* 忽略隐私模式写入失败 */ }
+  }
+
+  function isFav(id) {
+    return favorites.some(function (m) { return String(m.id) === String(id); });
+  }
+
+  function favPayload(m) {
+    return {
+      source: m.source, id: m.id, title: m.title, en: m.en, year: m.year,
+      director: m.director, cast: m.cast, genres: m.genres, region: m.region,
+      duration: m.duration, intro: m.intro, rating: m.rating, tagline: m.tagline,
+      poster: m.poster, pageUrl: m.pageUrl
+    };
+  }
+
+  /* 返回 true 表示本次是新增收藏，false 表示取消收藏 */
+  function toggleFav(m) {
+    var id = String(m.id);
+    var idx = -1;
+    for (var i = 0; i < favorites.length; i++) {
+      if (String(favorites[i].id) === id) { idx = i; break; }
+    }
+    if (idx >= 0) {
+      favorites.splice(idx, 1);
+      writeFavorites();
+      return false;
+    }
+    favorites.unshift(favPayload(m));
+    writeFavorites();
+    return true;
+  }
+
+  function readHistory() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(SEARCH_KEY) || "[]");
+      return Array.isArray(arr) ? arr.slice(0, 8) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function renderHistory() {
+    if (!history.length) {
+      recentRow.innerHTML = "";
+      recentRow.hidden = true;
+      return;
+    }
+    recentRow.innerHTML = "<span>最近搜索</span>" + history.map(function (k) {
+      return '<button type="button" data-recent="' + esc(k) + '">' + esc(k) + "</button>";
+    }).join("");
+    recentRow.hidden = Boolean(state.query.trim());
+  }
+
+  function pushHistory(q) {
+    if (!q) return;
+    history = [q].concat(history.filter(function (x) { return x !== q; })).slice(0, 8);
+    try { localStorage.setItem(SEARCH_KEY, JSON.stringify(history)); } catch (e) { /* 忽略隐私模式写入失败 */ }
+    renderHistory();
+  }
+
+  /* ============ URL 状态同步（可分享、可前进后退） ============ */
+  var urlTimer = null;
+
+  function readUrlState() {
+    var p = new URLSearchParams(location.search);
+    var mode = p.get("mode") || "hot";
+    if (!MODE_LABEL[mode]) mode = "hot";
+
+    var genres = [];
+    (p.get("genres") || p.get("genre") || "").split(",").forEach(function (g) {
+      var v = g.trim();
+      if (v && GENRES.indexOf(v) >= 0 && genres.indexOf(v) < 0 && genres.length < 3) {
+        genres.push(v);
+      }
+    });
+
+    var sort = p.get("sort") || "relevance";
+    if (SORTS.indexOf(sort) < 0) sort = "relevance";
+
+    var q = mode === "fav" ? "" : (p.get("q") || "").slice(0, 60);
+    return { mode: mode, genres: genres, sort: sort, q: q };
+  }
+
+  function syncChipUi() {
+    Array.prototype.forEach.call(chipsEl.querySelectorAll("button[data-mode]"), function (b) {
+      var on = b.getAttribute("data-mode") === state.mode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    Array.prototype.forEach.call(genresEl.querySelectorAll("button[data-genre]"), function (b) {
+      var g = b.getAttribute("data-genre") || "";
+      var on = g === "" ? state.genres.length === 0 : state.genres.indexOf(g) >= 0;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    Array.prototype.forEach.call(sortsEl.querySelectorAll("button[data-sort]"), function (b) {
+      var on = b.getAttribute("data-sort") === state.sort;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function syncUrl(push) {
+    var params = new URLSearchParams();
+    if (state.mode !== "hot") params.set("mode", state.mode);
+    if (state.genres.length) params.set("genres", state.genres.join(","));
+    if (state.sort !== "relevance") params.set("sort", state.sort);
+    var q = state.query.trim();
+    if (q) params.set("q", q);
+    var qs = params.toString();
+    var next = location.pathname + (qs ? "?" + qs : "");
+    if (next === location.pathname + location.search) return;
+    try {
+      /* 注意：页面里的 history 是搜索历史数组，这里必须用 window.history */
+      window.history[push ? "pushState" : "replaceState"]({ cv: 1 }, "", next);
+    } catch (e) { /* 忽略不支持 history 的场景 */ }
+  }
+
+  function queueUrl() {
+    if (urlTimer) { clearTimeout(urlTimer); }
+    urlTimer = setTimeout(function () { urlTimer = null; syncUrl(false); }, 350);
+  }
+
+  /* 浏览器前进/后退时按 URL 恢复筛选与搜索 */
+  function applyUrlState() {
+    var s = readUrlState();
+    if (s.mode === state.mode && s.genres.join(",") === state.genres.join(",") &&
+        s.sort === state.sort && s.q === state.query) return;
+
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    if (searchCtrl) { searchCtrl.abort(); searchCtrl = null; }
+    searchSeq++;
+
+    state.mode = s.mode;
+    state.genres = s.genres;
+    state.sort = s.sort;
+    state.query = s.q;
+    input.value = s.q;
+    syncChipUi();
+
+    remote = { items: [], status: "idle", provider: "", kind: "movie", person: "", stale: false, page: 1, hasMore: false, loadingMore: false };
+    recent.items = [];
+    recent.genres = [];
+    recent.stale = false;
+    recent.empty = false;
+    recent.page = 1;
+    recent.hasMore = false;
+    recent.loadingMore = false;
+    renderHistory();
+    render();
+
+    if (state.mode === "fav") { loadFavorites(); }
+    else if (s.q) { runRemote(s.q); }
+    else { loadRecent(state.mode); }
+  }
+
+  /* ============ 工具函数 ============ */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function highlight(text) {
+    var safe = esc(text);
+    var q = state.query.trim();
+    if (!q) return safe;
+    q.split(/\s+/).filter(Boolean).forEach(function (t) {
+      var re = new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+      safe = safe.replace(re, "<mark>$1</mark>");
+    });
+    return safe;
+  }
+
+  function hashOf(text) {
+    var h = 0;
+    for (var i = 0; i < text.length; i++) h = ((h * 31) + text.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  /* 统一在线数据结构，缺失的展示字段留空即可 */
+  function normalize(m) {
+    var title = m.title || "未命名";
+    var h = hashOf(title + (m.year || ""));
+    return {
+      source: m.source || "online",
+      id: String(m.id || ""),
+      title: title,
+      en: m.en || "",
+      year: Number(m.year) || 0,
+      director: m.director || "",
+      cast: m.cast || [],
+      genres: m.genres || [],
+      region: m.region || "",
+      duration: m.duration || "",
+      intro: m.intro || "",
+      rating: Number(m.rating) || 0,
+      tagline: m.tagline || "",
+      reason: m.reason || "",
+      poster: m.poster || "",
+      pageUrl: m.pageUrl || "",
+      art: ART_STYLES[h % ART_STYLES.length],
+      colors: PALETTES[h % PALETTES.length]
+    };
+  }
+
+  /* ============ 程序化海报 ============ */
+  function artMarkup(m, uid) {
+    var a = m.colors;
+    var g = "pg-" + uid;
+    var defs =
+      "<defs>" +
+        '<linearGradient id="' + g + '" x1="0" y1="0" x2="0.65" y2="1">' +
+          '<stop offset="0%" stop-color="' + a[1] + '"/>' +
+          '<stop offset="58%" stop-color="' + a[0] + '"/>' +
+          '<stop offset="100%" stop-color="#05060a"/>' +
+        "</linearGradient>" +
+        '<radialGradient id="' + g + '-r" cx="0.5" cy="0.38" r="0.62">' +
+          '<stop offset="0%" stop-color="' + a[2] + '" stop-opacity="0.55"/>' +
+          '<stop offset="100%" stop-color="' + a[2] + '" stop-opacity="0"/>' +
+        "</radialGradient>" +
+      "</defs>";
+
+    var body = "";
+    switch (m.art) {
+      case "sun":
+        body =
+          '<circle cx="200" cy="238" r="132" fill="url(#' + g + '-r)"/>' +
+          '<circle cx="200" cy="238" r="86" fill="' + a[2] + '" opacity="0.30"/>' +
+          '<circle cx="200" cy="238" r="86" fill="none" stroke="#fff" stroke-opacity="0.22"/>' +
+          '<rect x="0" y="330" width="400" height="400" fill="#05060a" opacity="0.42"/>' +
+          '<path d="M0 330h400" stroke="#fff" stroke-opacity="0.28"/>' +
+          '<path d="M0 360h400M0 400h400M0 452h400" stroke="#fff" stroke-opacity="0.06"/>';
+        break;
+      case "orbit":
+        body =
+          '<circle cx="200" cy="240" r="120" fill="url(#' + g + '-r)"/>' +
+          '<circle cx="200" cy="240" r="74" fill="' + a[2] + '" opacity="0.22"/>' +
+          '<ellipse cx="200" cy="240" rx="168" ry="52" fill="none" stroke="#fff" stroke-opacity="0.26" transform="rotate(-22 200 240)"/>' +
+          '<ellipse cx="200" cy="240" rx="168" ry="52" fill="none" stroke="#fff" stroke-opacity="0.14" transform="rotate(34 200 240)"/>' +
+          '<circle cx="332" cy="176" r="5" fill="' + a[2] + '"/>' +
+          '<circle cx="86" cy="300" r="3.5" fill="#fff" opacity="0.55"/>' +
+          '<circle cx="120" cy="130" r="2.6" fill="#fff" opacity="0.45"/>' +
+          '<circle cx="300" cy="360" r="2.2" fill="#fff" opacity="0.4"/>';
+        break;
+      case "grid":
+        body =
+          '<circle cx="200" cy="215" r="90" fill="' + a[2] + '" opacity="0.18"/>' +
+          '<g stroke="#fff" stroke-opacity="0.16">' +
+            '<path d="M200 215L28 600M200 215L112 600M200 215L168 600M200 215L232 600M200 215L288 600M200 215L372 600"/>' +
+            '<path d="M0 315h400M0 352h400M0 404h400M0 472h400M0 560h400"/>' +
+          "</g>" +
+          '<circle cx="200" cy="215" r="90" fill="none" stroke="#fff" stroke-opacity="0.24"/>';
+        break;
+      case "stripes":
+        body =
+          '<g opacity="0.20" fill="' + a[2] + '">' +
+            '<path d="M-40 120l120 0-260 330-120 0z"/>' +
+            '<path d="M120 60l56 0-300 380-56 0z"/>' +
+            '<path d="M300 90l150 0-300 380-150 0z"/>' +
+          "</g>" +
+          '<circle cx="200" cy="250" r="86" fill="none" stroke="#fff" stroke-opacity="0.24"/>' +
+          '<circle cx="200" cy="250" r="52" fill="' + a[2] + '" opacity="0.18"/>';
+        break;
+      case "peaks":
+        body =
+          '<circle cx="268" cy="150" r="46" fill="' + a[2] + '" opacity="0.45"/>' +
+          '<path d="M0 430l92-150 70 92 48-62 84 120h106v190H0z" fill="#05060a" opacity="0.55"/>' +
+          '<path d="M0 470l70-84 62 66 44-40 62 58z" fill="' + a[1] + '" opacity="0.55"/>' +
+          '<path d="M0 430l92-150 70 92 48-62 84 120" fill="none" stroke="#fff" stroke-opacity="0.22"/>';
+        break;
+      case "arcs":
+        body =
+          '<g fill="none" stroke="' + a[2] + '" stroke-opacity="0.32">' +
+            '<circle cx="120" cy="290" r="150" stroke-width="1.5"/>' +
+            '<circle cx="120" cy="290" r="112" stroke-width="1"/>' +
+            '<circle cx="120" cy="290" r="74" stroke-width="1.5"/>' +
+          "</g>" +
+          '<g fill="none" stroke="#fff" stroke-opacity="0.16">' +
+            '<circle cx="300" cy="180" r="120"/>' +
+            '<circle cx="300" cy="180" r="84"/>' +
+            '<circle cx="300" cy="180" r="48"/>' +
+          "</g>" +
+          '<circle cx="120" cy="290" r="14" fill="' + a[2] + '"/>';
+        break;
+      default:
+        var dots = "";
+        for (var r = 0; r < 9; r++) {
+          for (var c = 0; c < 6; c++) {
+            var rad = 1 + ((r + c) % 3) * 1.5;
+            dots += '<circle cx="' + (44 + c * 62) + '" cy="' + (72 + r * 58) + '" r="' + rad +
+              '" fill="#fff" opacity="' + (0.10 + ((r * c) % 4) * 0.045).toFixed(2) + '"/>';
+          }
+        }
+        body = dots +
+          '<circle cx="260" cy="240" r="118" fill="url(#' + g + '-r)"/>' +
+          '<circle cx="260" cy="240" r="72" fill="none" stroke="#fff" stroke-opacity="0.22"/>';
+        break;
+    }
+
+    return '<svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<rect width="400" height="600" fill="url(#' + g + ')"/>' + defs + body +
+      '<rect width="400" height="600" fill="url(#' + g + '-r)" opacity="0.55"/>' +
+      "</svg>";
+  }
+
+  /* ============ 榜单加载（首页默认内容） ============ */
+  function loadFavorites() {
+    recent.items = favorites.map(normalize);
+    recent.provider = "local";
+    recent.sortLabel = "";
+    recent.note = "";
+    recent.genres = [];
+    recent.stale = false;
+    recent.empty = false;
+    recent.page = 1;
+    recent.hasMore = false;
+    recent.loadingMore = false;
+    recent.status = "ok";
+    render();
+  }
+
+  function loadRecent(mode) {
+    if (mode === "fav") { loadFavorites(); return; }
+
+    var key = state.genres.join(",");
+    recent.status = "loading";
+    recent.page = 1;
+    recent.hasMore = false;
+    recent.loadingMore = false;
+    render();
+
+    var url = "/api/recent?mode=" + encodeURIComponent(mode) +
+      (key ? "&genres=" + encodeURIComponent(key) : "") + "&page=1";
+
+    fetch(url)
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        if (state.mode !== mode || state.genres.join(",") !== key || state.query.trim()) return;
+        recent.items = (data.items || []).map(normalize);
+        recent.provider = data.provider || "";
+        recent.sortLabel = data.sort || "";
+        recent.note = data.note || "";
+        recent.genres = (data.genres && data.genres.length)
+          ? data.genres.slice()
+          : (data.genre ? data.genre.split(",") : []);
+        recent.stale = Boolean(data.stale);
+        recent.empty = Boolean(data.empty);
+        recent.page = data.page || 1;
+        recent.hasMore = Boolean(data.hasMore);
+        recent.loadingMore = false;
+        recent.status = "ok";
+        render();
+      })
+      .catch(function () {
+        if (state.mode !== mode || state.genres.join(",") !== key || state.query.trim()) return;
+        recent.items = [];
+        recent.stale = false;
+        recent.empty = false;
+        recent.page = 1;
+        recent.hasMore = false;
+        recent.loadingMore = false;
+        recent.status = "error";
+        render();
+      });
+  }
+
+  /* 首页无限滚动：接近底部时自动追加下一页 */
+  function loadMoreRecent() {
+    if (state.query.trim() || state.mode === "fav") return;
+    if (recent.status !== "ok" || recent.loadingMore || !recent.hasMore) return;
+
+    var mode = state.mode;
+    var key = state.genres.join(",");
+    var page = (recent.page || 1) + 1;
+    recent.loadingMore = true;
+    renderSentinel();
+
+    fetch("/api/recent?mode=" + encodeURIComponent(mode) +
+      (key ? "&genres=" + encodeURIComponent(key) : "") + "&page=" + page)
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        if (state.mode !== mode || state.genres.join(",") !== key || state.query.trim()) return;
+        var seen = new Set(recent.items.map(function (m) { return m.id; }));
+        var add = [];
+        (data.items || []).forEach(function (raw) {
+          var m = normalize(raw);
+          if (!m.id || seen.has(m.id)) return;
+          seen.add(m.id);
+          add.push(m);
+        });
+        recent.items = recent.items.concat(add);
+        recent.page = data.page || page;
+        /* 整页都是重复条目时停止追加，避免无限触发 */
+        recent.hasMore = Boolean(data.hasMore) && add.length > 0;
+        recent.loadingMore = false;
+        render();
+      })
+      .catch(function () {
+        if (state.mode !== mode || state.genres.join(",") !== key) return;
+        recent.loadingMore = false;
+        recent.hasMore = false;
+        renderSentinel();
+      });
+  }
+
+  /* ============ 关键词搜索 ============ */
+  function scheduleRemote() {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    var q = state.query.trim();
+
+    if (!q) {
+      searchSeq++;
+      if (searchCtrl) { searchCtrl.abort(); searchCtrl = null; }
+      remote = { items: [], status: "idle", provider: "", kind: "movie", person: "", stale: false, page: 1, hasMore: false, loadingMore: false };
+      if (!recent.items.length && recent.status !== "loading") loadRecent(state.mode);
+      return;
+    }
+    searchTimer = setTimeout(function () { runRemote(q); }, 320);
+  }
+
+  function runRemote(q) {
+    searchSeq++;
+    var seq = searchSeq;
+    if (searchCtrl) searchCtrl.abort();
+
+    /* 同一关键词直接命中本地缓存，回退或反复输入都不再打接口 */
+    var cached = searchCache.get(q.toLowerCase());
+    if (cached) {
+      searchCtrl = null;
+      remote.items = cached.items;
+      remote.provider = cached.provider;
+      remote.kind = cached.kind || "movie";
+      remote.person = cached.person || "";
+      remote.stale = false;
+      remote.page = 1;
+      remote.hasMore = Boolean(cached.hasMore);
+      remote.loadingMore = false;
+      remote.status = "ok";
+      render();
+      return;
+    }
+
+    var ctrl = new AbortController();
+    searchCtrl = ctrl;
+
+    remote.status = "loading";
+    remote.page = 1;
+    remote.hasMore = false;
+    remote.loadingMore = false;
+    render();
+
+    fetch("/api/search?q=" + encodeURIComponent(q), { signal: ctrl.signal })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        if (seq !== searchSeq) return;
+        remote.items = (data.items || []).map(normalize);
+        remote.provider = data.provider || "";
+        remote.kind = data.kind || "movie";
+        remote.person = data.person || "";
+        remote.stale = Boolean(data.stale);
+        remote.page = data.page || 1;
+        remote.hasMore = Boolean(data.hasMore);
+        remote.loadingMore = false;
+        remote.status = "ok";
+        searchCtrl = null;
+        if (searchCache.size >= 40) searchCache.delete(searchCache.keys().next().value);
+        searchCache.set(q.toLowerCase(), {
+          items: remote.items, provider: remote.provider,
+          kind: remote.kind, person: remote.person, hasMore: remote.hasMore
+        });
+        if (remote.items.length) pushHistory(q);
+        render();
+      })
+      .catch(function (err) {
+        if (seq !== searchSeq || err.name === "AbortError") return;
+        remote.items = [];
+        remote.status = "error";
+        searchCtrl = null;
+        render();
+      });
+  }
+
+  function renderMoreBtn() {
+    var show = Boolean(state.query.trim()) && remote.status === "ok" && remote.hasMore;
+    moreWrap.hidden = !show;
+    moreBtn.disabled = Boolean(remote.loadingMore);
+    moreBtn.textContent = remote.loadingMore ? "加载中…" : "加载更多";
+  }
+
+  function renderSentinel() {
+    var active = !state.query.trim() && state.mode !== "fav";
+    scrollTrigger.hidden = !active || !recent.hasMore;
+    recentSentinel.hidden = !active || !recent.loadingMore;
+  }
+
+  function loadMore() {
+    var q = state.query.trim();
+    if (!q || remote.status !== "ok" || remote.loadingMore || !remote.hasMore) return;
+
+    remote.loadingMore = true;
+    renderMoreBtn();
+    var page = (remote.page || 1) + 1;
+    var seq = searchSeq;
+
+    fetch("/api/search?q=" + encodeURIComponent(q) + "&page=" + page +
+      (remote.kind === "person" ? "&kind=person" : ""))
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        if (seq !== searchSeq || state.query.trim() !== q) return;
+        var seen = new Set(remote.items.map(function (m) { return m.id; }));
+        var add = [];
+        (data.items || []).forEach(function (raw) {
+          var m = normalize(raw);
+          if (!m.id || seen.has(m.id)) return;
+          seen.add(m.id);
+          add.push(m);
+        });
+        remote.items = remote.items.concat(add);
+        remote.page = data.page || page;
+        remote.hasMore = Boolean(data.hasMore);
+        remote.kind = data.kind || remote.kind;
+        remote.person = data.person || remote.person;
+        remote.stale = Boolean(data.stale) || remote.stale;
+        remote.loadingMore = false;
+        render();
+      })
+      .catch(function () {
+        if (seq !== searchSeq) return;
+        remote.loadingMore = false;
+        renderMoreBtn();
+      });
+  }
+
+  /* ============ 渲染 ============ */
+  function updateHint(list) {
+    var q = state.query.trim();
+
+    if (!q) {
+      if (recent.status === "loading") {
+        hintEl.innerHTML = '<span class="spin"></span>正在加载' + (MODE_LABEL[state.mode] || "榜单") + "…";
+        return;
+      }
+      if (recent.status === "error") {
+        hintEl.innerHTML = '<span class="offline">· 在线榜单加载失败</span>';
+        return;
+      }
+      if (state.mode === "fav") {
+        hintEl.innerHTML = '<span class="online">· 本地收藏 · 点击 ♡ 可取消</span>';
+        return;
+      }
+      var label = recent.sortLabel ? "豆瓣" + recent.sortLabel : (MODE_LABEL[state.mode] || "豆瓣榜单");
+      hintEl.innerHTML = "· " + esc(label) +
+        (recent.genres.length ? " · " + esc(recent.genres.join(" / ")) : "") +
+        (recent.note ? " · " + esc(recent.note) : "") +
+        (recent.stale ? ' <span class="offline">· 显示上次结果</span>' : "");
+      return;
+    }
+
+    if (remote.status === "loading") {
+      hintEl.innerHTML = '<span class="spin"></span>正在搜索「' + esc(q) + "」…";
+      return;
+    }
+    if (remote.status === "ok") {
+      var staleTip = remote.stale ? ' <span class="offline">· 显示上次结果</span>' : "";
+      var sortLabel = state.sort === "rating" ? "评分优先"
+        : (state.sort === "year" ? "年份优先" : "按相关度");
+      if (remote.kind === "person") {
+        hintEl.innerHTML = '<span class="online">· 导演「' + esc(remote.person || q) +
+          "」的作品 · " + sortLabel + "</span>" + staleTip;
+      } else {
+        hintEl.innerHTML = '<span class="online">· 匹配「' + esc(q) + "」共 " + list.length +
+          " 部 · " + sortLabel + "</span>" + staleTip;
+      }
+      return;
+    }
+    if (remote.status === "error") {
+      hintEl.innerHTML = '<span class="offline">· 搜索暂时失败，请稍后重试</span>';
+      return;
+    }
+    hintEl.textContent = "";
+  }
+
+  function posterImg(m) {
+    if (!m.poster) return "";
+    return '<img class="p-img" src="' + esc(m.poster) +
+      '" alt="" loading="lazy" onload="this.classList.add(\'loaded\')" onerror="this.remove()"/>';
+  }
+
+  function cardMarkup(m, i) {
+    var uid = "p" + i + "-" + (m.id || m.year || i);
+    var topLeft = m.year ? String(m.year) : "豆瓣";
+    var director = m.director ? String(m.director).split(" / ").slice(0, 2).join(" / ") : "";
+    var cast = (m.cast || []).slice(0, 2).join(" / ");
+    var fav = m.id ? isFav(m.id) : false;
+    return '<article class="card" style="--d:' + Math.min(i * 32, 320) + 'ms">' +
+      '<button class="poster" data-idx="' + i + '" aria-label="查看《' + esc(m.title) + '》详情">' +
+        '<span class="art">' + artMarkup(m, uid) + "</span>" +
+        posterImg(m) +
+        '<span class="scrim"></span>' +
+        '<span class="p-top"><span>' + esc(topLeft) + "</span>" +
+          (m.genres.length ? "<span>·</span><span>" + esc(m.genres[0]) + "</span>" : "") +
+        "</span>" +
+        (m.rating > 0 ? '<span class="rating">' + m.rating.toFixed(1) + "</span>" : "") +
+        '<span class="p-bottom">' +
+          '<span class="p-title">' + highlight(m.title) + "</span>" +
+          (m.en ? '<span class="p-en">' + highlight(m.en) + "</span>" : "") +
+          (director ? '<span class="p-director">导演 ' + highlight(director) + "</span>" : "") +
+          (cast ? '<span class="p-director">主演 ' + esc(cast) + "</span>" : "") +
+        "</span>" +
+      "</button>" +
+      (m.id ? '<button class="fav' + (fav ? " on" : "") + '" data-fav="' + i +
+        '" aria-pressed="' + (fav ? "true" : "false") + '" aria-label="' +
+        (fav ? "取消收藏" : "收藏") + '">' + (fav ? "♥" : "♡") + "</button>" : "") +
+    "</article>";
+  }
+
+  function emptyMarkup() {
+    var q = state.query.trim();
+    var loading = q ? remote.status === "loading" : recent.status === "loading";
+
+    if (loading) {
+      return '<div class="empty"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg></div>' +
+        "<h3>" + (q ? "正在搜索…" : "正在加载榜单…") + "</h3><p>内容马上就好。</p></div>";
+    }
+
+    if (!q && state.mode === "fav" && !recent.items.length) {
+      return '<div class="empty"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11' +
+        'c0 4.6-7 9-7 9z"/></svg></div><h3>还没有收藏</h3>' +
+        '<p>点击海报右上角的 ♡ 添加，收藏保存在本机浏览器里。</p></div>';
+    }
+
+    if (!q && recent.status === "ok" && !recent.items.length) {
+      return '<div class="empty"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5h18v15H3z"/><path d="M8 4.5v15M16 4.5v15"/>' +
+        '</svg></div><h3>该类型暂无符合条件的影片</h3><p>换个类型，或切回「全部」再看看。</p></div>';
+    }
+
+    if (!q) {
+      return '<div class="empty"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5h18v15H3z"/><path d="M8 4.5v15M16 4.5v15"/>' +
+        '</svg></div><h3>榜单暂时取不到</h3><p>可能是网络或接口波动，稍后刷新页面重试。</p></div>';
+    }
+
+    var sugg = ["沙丘", "诺兰", "宫崎骏", "流浪地球"].map(function (k) {
+      return '<button data-sugg="' + esc(k) + '">' + esc(k) + "</button>";
+    }).join("");
+    if (history.length) {
+      sugg += '<p class="recent-hint">最近搜索</p><div class="sugg">' + history.map(function (k) {
+        return '<button data-sugg="' + esc(k) + '">' + esc(k) + "</button>";
+      }).join("") + "</div>";
+    }
+
+    return '<div class="empty">' +
+      '<div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
+      '<path d="M3 4.5h18v15H3z"/><path d="M8 4.5v15M16 4.5v15"/><path d="M3 9.5h5M16 9.5h5M3 14.5h5M16 14.5h5"/></svg></div>' +
+      "<h3>没有找到匹配的影片</h3>" +
+      "<p>换个片名或导演名试试，也可以直接点下面的关键词。</p>" +
+      '<div class="sugg">' + sugg + "</div></div>";
+  }
+
+  function skeletonMarkup() {
+    var out = "";
+    for (var i = 0; i < 10; i++) out += '<div class="sk-card" aria-hidden="true"></div>';
+    return out;
+  }
+
+  /* 搜索结果只在前端重排，不重复请求接口 */
+  function sortedRemote() {
+    var list = remote.items.slice();
+    if (state.sort === "rating") {
+      list.sort(function (a, b) { return (b.rating || 0) - (a.rating || 0); });
+    } else if (state.sort === "year") {
+      list.sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
+    }
+    return list;
+  }
+
+  function render() {
+    var searching = Boolean(state.query.trim());
+    var list = searching ? sortedRemote() : recent.items;
+    lastList = list;
+
+    countEl.textContent = list.length;
+    clearBtn.classList.toggle("show", state.query.length > 0);
+    recentRow.hidden = searching || !history.length;
+    genresEl.hidden = searching || state.mode === "fav";
+    sortsEl.hidden = !searching;
+    renderMoreBtn();
+    renderSentinel();
+    updateHint(list);
+
+    if (!list.length) {
+      var busy = searching ? remote.status === "loading" : recent.status === "loading";
+      grid.innerHTML = busy ? skeletonMarkup() : emptyMarkup();
+      return;
+    }
+    grid.innerHTML = list.map(cardMarkup).join("");
+  }
+
+  /* ============ 详情弹层 ============ */
+  var lastFocus = null;
+
+  function fillModal(m) {
+    var sourceLabel = PROVIDER_LABEL[m.source] || "在线";
+
+    mPoster.innerHTML = '<span class="art">' + artMarkup(m, "m-" + (m.id || m.year)) + "</span>" +
+      posterImg(m) +
+      '<span class="scrim"></span>' +
+      '<span class="p-top"><span>' + esc(m.year || "豆瓣") + "</span></span>" +
+      (m.rating > 0 ? '<span class="rating">' + m.rating.toFixed(1) + "</span>" : "");
+
+    mTitle.textContent = m.title;
+    mEn.textContent = m.en;
+    mYear.textContent = m.year ? m.year + " 年" : "—";
+    mDirector.textContent = m.director || "—";
+    mCast.textContent = m.cast.length ? m.cast.join(" / ") : "—";
+    mRegion.textContent = m.region || "—";
+    mDuration.textContent = m.duration || "—";
+
+    if (m.tagline) {
+      mTagline.textContent = "「" + m.tagline + "」";
+      mTagline.style.display = "";
+    } else {
+      mTagline.style.display = "none";
+    }
+
+    if (m.intro) {
+      mIntro.textContent = m.intro;
+      mIntro.style.display = "";
+    } else {
+      mIntro.style.display = "none";
+    }
+
+    mTags.innerHTML = m.genres.map(function (g) { return "<span>" + esc(g) + "</span>"; }).join("");
+
+    if (m.pageUrl) {
+      mLink.href = m.pageUrl;
+      mLink.textContent = "在" + sourceLabel + "查看完整详情 →";
+      mLink.style.display = "";
+    } else {
+      mLink.style.display = "none";
+    }
+  }
+
+  var detailCache = new Map();
+  var modalSeq = 0;
+
+  /* 用详情接口补全缺失字段，只填空白项，不覆盖列表已有数据 */
+  function applyDetail(m, d) {
+    if (!d) return;
+    if (d.year && !m.year) m.year = d.year;
+    if (d.director && !m.director) m.director = d.director;
+    if (d.cast && d.cast.length && !(m.cast && m.cast.length)) m.cast = d.cast;
+    if (d.genres && d.genres.length && !(m.genres && m.genres.length)) m.genres = d.genres;
+    if (d.region && !m.region) m.region = d.region;
+    if (d.duration && !m.duration) m.duration = d.duration;
+    if (d.intro && !m.intro) m.intro = d.intro;
+    fillModal(m);
+  }
+
+  function openModal(m) {
+    lastFocus = document.activeElement;
+    fillModal(m);
+    modal.classList.add("open");
+    document.body.style.overflow = "hidden";
+    mClose.focus();
+
+    if (m.source !== "douban" || !m.id) return;
+    var seq = ++modalSeq;
+    var cached = detailCache.get(m.id);
+    if (cached) { applyDetail(m, cached); return; }
+
+    fetch("/api/movie?id=" + encodeURIComponent(m.id))
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (d) {
+        if (!d || seq !== modalSeq) return;
+        detailCache.set(m.id, d);
+        applyDetail(m, d);
+      })
+      .catch(function () { /* 详情补齐失败时保留列表已有字段 */ });
+  }
+
+  function closeModal() {
+    if (!modal.classList.contains("open")) return;
+    modalSeq++;
+    modal.classList.remove("open");
+    document.body.style.overflow = aiModal.classList.contains("open") ? "hidden" : "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  /* ============ 事件绑定 ============ */
+  input.addEventListener("input", function () {
+    state.query = input.value;
+    /* 在收藏视图里开始搜索时切回榜单模式，避免收藏按钮处于选中态 */
+    if (state.mode === "fav" && state.query.trim()) {
+      state.mode = "hot";
+      syncChipUi();
+    }
+    render();
+    scheduleRemote();
+    queueUrl();
+  });
+
+  input.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    if (state.query.trim()) {
+      runRemote(state.query.trim());
+      syncUrl(true);
+    }
+  });
+
+  recentRow.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-recent]");
+    if (!b) return;
+    input.value = b.getAttribute("data-recent");
+    state.query = input.value;
+    render();
+    runRemote(state.query.trim());
+    syncUrl(true);
+    input.focus();
+  });
+
+  clearBtn.addEventListener("click", function () {
+    input.value = "";
+    state.query = "";
+    render();
+    scheduleRemote();
+    syncUrl(false);
+    input.focus();
+  });
+
+  chipsEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    var mode = btn.getAttribute("data-mode");
+    if (mode === state.mode && !state.query.trim()) return;
+
+    state.mode = mode;
+    state.query = "";
+    input.value = "";
+    if (searchCtrl) { searchCtrl.abort(); searchCtrl = null; }
+    remote = { items: [], status: "idle", provider: "", kind: "movie", person: "", stale: false, page: 1, hasMore: false, loadingMore: false };
+    recent.items = [];
+    recent.sortLabel = "";
+    recent.note = "";
+    recent.genres = [];
+    recent.stale = false;
+    recent.empty = false;
+
+    syncChipUi();
+    syncUrl(true);
+    loadRecent(mode);
+  });
+
+  genresEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-genre]");
+    if (!btn) return;
+    var genre = btn.getAttribute("data-genre") || "";
+
+    if (!genre) {
+      if (!state.genres.length && !state.query.trim()) return;
+      state.genres = [];
+    } else {
+      var idx = state.genres.indexOf(genre);
+      if (idx >= 0) {
+        state.genres.splice(idx, 1);
+      } else {
+        /* 最多同时保留 3 个类型，超出时移出最早选择的 */
+        if (state.genres.length >= 3) state.genres.shift();
+        state.genres.push(genre);
+      }
+    }
+
+    state.query = "";
+    input.value = "";
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    if (searchCtrl) { searchCtrl.abort(); searchCtrl = null; }
+    remote = { items: [], status: "idle", provider: "", kind: "movie", person: "", stale: false, page: 1, hasMore: false, loadingMore: false };
+    recent.items = [];
+    recent.sortLabel = "";
+    recent.note = "";
+    recent.genres = [];
+    recent.stale = false;
+    recent.empty = false;
+
+    syncChipUi();
+    syncUrl(true);
+    loadRecent(state.mode);
+  });
+
+  moreBtn.addEventListener("click", loadMore);
+
+  /* 首页无限滚动：接近底部时自动加载下一页 */
+  if ("IntersectionObserver" in window) {
+    var scrollIO = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) { loadMoreRecent(); break; }
+      }
+    }, { rootMargin: "700px 0px" });
+    scrollIO.observe(scrollTrigger);
+  } else {
+    window.addEventListener("scroll", function () {
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 800) {
+        loadMoreRecent();
+      }
+    }, { passive: true });
+  }
+
+  sortsEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-sort]");
+    if (!btn) return;
+    var sort = btn.getAttribute("data-sort");
+    if (SORTS.indexOf(sort) < 0 || sort === state.sort) return;
+    state.sort = sort;
+    syncChipUi();
+    render();
+    syncUrl(false);
+  });
+
+  grid.addEventListener("click", function (e) {
+    var favBtn = e.target.closest("button[data-fav]");
+    if (favBtn) {
+      var favIdx = Number(favBtn.getAttribute("data-fav"));
+      var favMovie = lastList[favIdx];
+      if (!favMovie) return;
+      var added = toggleFav(favMovie);
+      if (state.mode === "fav") {
+        loadFavorites();
+      } else {
+        favBtn.classList.toggle("on", added);
+        favBtn.textContent = added ? "♥" : "♡";
+        favBtn.setAttribute("aria-pressed", added ? "true" : "false");
+        favBtn.setAttribute("aria-label", added ? "取消收藏" : "收藏");
+      }
+      return;
+    }
+
+    var sugg = e.target.closest("button[data-sugg]");
+    if (sugg) {
+      input.value = sugg.getAttribute("data-sugg");
+      state.query = input.value;
+      render();
+      runRemote(state.query.trim());
+      syncUrl(true);
+      input.focus();
+      return;
+    }
+    var poster = e.target.closest("button.poster");
+    if (!poster) return;
+    var m = lastList[Number(poster.getAttribute("data-idx"))];
+    if (m) openModal(m);
+  });
+
+  mClose.addEventListener("click", closeModal);
+  modal.addEventListener("click", function (e) {
+    if (e.target === modal) closeModal();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if (modal.classList.contains("open")) { closeModal(); return; }
+      if (aiModal.classList.contains("open")) { closeAI(); return; }
+      if (input.value) {
+        input.value = ""; state.query = "";
+        render(); scheduleRemote(); syncUrl(false);
+      }
+      return;
+    }
+    if (aiModal.classList.contains("open") || modal.classList.contains("open")) return;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
+  /* ============ AI 选片顾问 ============ */
+  var aiState = {
+    pick: "balanced", mood: "", genre: "", seed: 0, items: [], engine: "local", busy: false,
+    shown: [], reset: false
+  };
+
+  function syncAiChips() {
+    Array.prototype.forEach.call(aiStep.querySelectorAll("button[data-pick]"), function (b) {
+      var on = b.getAttribute("data-pick") === aiState.pick;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    Array.prototype.forEach.call(aiStep.querySelectorAll("button[data-mood]"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-mood") === aiState.mood);
+      b.setAttribute("aria-pressed", b.getAttribute("data-mood") === aiState.mood ? "true" : "false");
+    });
+    Array.prototype.forEach.call(aiStep.querySelectorAll("button[data-genre]"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-genre") === aiState.genre);
+      b.setAttribute("aria-pressed", b.getAttribute("data-genre") === aiState.genre ? "true" : "false");
+    });
+  }
+
+  function openAI() {
+    aiModal.classList.add("open");
+    document.body.style.overflow = "hidden";
+    aiClose.focus();
+  }
+
+  function closeAI() {
+    if (!aiModal.classList.contains("open")) return;
+    aiModal.classList.remove("open");
+    if (!modal.classList.contains("open")) document.body.style.overflow = "";
+    aiFab.focus();
+  }
+
+  function renderAIResult(pref) {
+    var bits = [];
+    if (pref && pref.pickLabel) bits.push(pref.pickLabel);
+    if (pref && pref.text) bits.push("「" + pref.text + "」");
+    if (pref && pref.mood) bits.push(pref.mood);
+    if (pref && pref.genres && pref.genres.length) bits.push(pref.genres.join(" / "));
+
+    var head = '<p class="ai-lead">' + (bits.length
+      ? "根据你选的 " + esc(bits.join(" · ")) + "，挑了这几部："
+      : "先按你的口味挑了这几部：") + "</p>";
+    if (aiState.reset) {
+      head += '<p class="ai-note">该口味下可选影片不多，已重新开始一轮推荐。</p>';
+    }
+
+    if (!aiState.items.length) {
+      aiResult.innerHTML = head + '<div class="ai-thinking">没有找到合适的影片，换组偏好再试试。</div>';
+      return;
+    }
+
+    aiResult.innerHTML = head + '<div class="ai-list">' + aiState.items.map(function (m, i) {
+      var uid = "ai" + i + "-" + (m.id || i);
+      return '<button type="button" class="ai-item" data-ai-idx="' + i + '">' +
+        '<span class="ai-thumb"><span class="art">' + artMarkup(m, uid) + "</span>" + posterImg(m) + "</span>" +
+        '<span class="ai-info"><b>' + esc(m.title) + "</b><em>" +
+          (m.rating > 0 ? m.rating.toFixed(1) + " 分" : "暂无评分") +
+          (m.director ? " · " + esc(String(m.director).split(" / ")[0]) : "") +
+        "</em>" +
+        '<span class="ai-reason">' + esc(m.reason || "豆瓣高分候选") + "</span></span>" +
+      "</button>";
+    }).join("") + "</div>";
+  }
+
+  function runAI(again) {
+    if (aiState.busy) return;
+    aiState.busy = true;
+    if (again) {
+      aiState.seed = (aiState.seed + 1) % 997;
+    } else {
+      aiState.seed = 0;
+      aiState.shown = [];
+      aiState.reset = false;
+    }
+
+    var params = new URLSearchParams();
+    params.set("pick", aiState.pick || "balanced");
+    if (aiState.mood) params.set("mood", aiState.mood);
+    if (aiState.genre) params.set("genres", aiState.genre);
+    var freeText = aiInput.value.trim().slice(0, 60);
+    if (freeText) params.set("q", freeText);
+    params.set("seed", String(aiState.seed));
+    /* 换一批时把已出现过的影片 ID 带回去，服务端优先给没推荐过的 */
+    if (again && aiState.shown.length) {
+      params.set("exclude", aiState.shown.slice(-40).join(","));
+    }
+
+    aiStep.hidden = true;
+    aiResult.hidden = false;
+    aiAgain.hidden = true;
+    aiReset.hidden = true;
+    aiGo.disabled = true;
+    aiResult.innerHTML = '<div class="ai-thinking"><span class="spin"></span>正在按你的口味挑选…</div>';
+
+    fetch("/api/recommend?" + params.toString())
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        aiState.items = (data.items || []).map(normalize);
+        aiState.engine = data.engine || "local";
+        aiState.reset = Boolean(data.reset);
+        if (aiState.reset) aiState.shown = [];
+        aiState.items.forEach(function (m) {
+          if (m.id && aiState.shown.indexOf(m.id) < 0) aiState.shown.push(m.id);
+        });
+        if (aiState.shown.length > 60) aiState.shown = aiState.shown.slice(-60);
+        aiEngine.textContent = aiState.engine === "llm" ? "大模型推荐" : "本地智能推荐";
+        renderAIResult(data.preference);
+        aiAgain.hidden = false;
+        aiReset.hidden = false;
+      })
+      .catch(function () {
+        aiResult.innerHTML = '<div class="ai-thinking"><span class="offline">推荐服务暂时不可用，请稍后重试。</span></div>';
+        aiReset.hidden = false;
+      })
+      .then(function () {
+        aiState.busy = false;
+        aiGo.disabled = false;
+      });
+  }
+
+  aiFab.addEventListener("click", openAI);
+  aiHero.addEventListener("click", openAI);
+  aiClose.addEventListener("click", closeAI);
+  aiModal.addEventListener("click", function (e) {
+    if (e.target === aiModal) closeAI();
+  });
+
+  aiStep.addEventListener("click", function (e) {
+    var pBtn = e.target.closest("button[data-pick]");
+    if (pBtn) {
+      aiState.pick = pBtn.getAttribute("data-pick") || "balanced";
+      syncAiChips();
+      return;
+    }
+    var mBtn = e.target.closest("button[data-mood]");
+    if (mBtn) {
+      var mood = mBtn.getAttribute("data-mood");
+      aiState.mood = aiState.mood === mood ? "" : mood;
+      syncAiChips();
+      return;
+    }
+    var gBtn = e.target.closest("button[data-genre]");
+    if (gBtn) {
+      var genre = gBtn.getAttribute("data-genre");
+      aiState.genre = aiState.genre === genre ? "" : genre;
+      syncAiChips();
+    }
+  });
+
+  aiInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runAI(false);
+    }
+  });
+
+  aiGo.addEventListener("click", function () { runAI(false); });
+  aiAgain.addEventListener("click", function () { runAI(true); });
+  aiReset.addEventListener("click", function () {
+    aiStep.hidden = false;
+    aiResult.hidden = true;
+    aiResult.innerHTML = "";
+    aiAgain.hidden = true;
+    aiReset.hidden = true;
+    aiInput.focus();
+  });
+
+  aiResult.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-ai-idx]");
+    if (!b) return;
+    var m = aiState.items[Number(b.getAttribute("data-ai-idx"))];
+    if (!m) return;
+    /* 先收起 AI 弹层，避免两层遮罩叠在一起 */
+    closeAI();
+    openModal(m);
+  });
+
+  /* ============ 启动 ============ */
+  function loadMeta() {
+    fetch("/api/meta")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        if (data.provider) {
+          providerBadge.textContent = "在线数据源：" + (PROVIDER_LABEL[data.provider] || data.provider);
+          providerBadge.className = "prov live";
+        } else {
+          providerBadge.textContent = "在线不可用";
+          providerBadge.className = "prov down";
+        }
+        providerBadge.style.display = "inline-block";
+
+        if (data.ai && data.ai.engine) {
+          aiEngine.textContent = data.ai.engine === "llm"
+            ? "大模型推荐" + (data.ai.model ? " · " + data.ai.model : "")
+            : "本地智能推荐";
+        }
+      })
+      .catch(function () {
+        providerBadge.textContent = "在线不可用";
+        providerBadge.className = "prov down";
+        providerBadge.style.display = "inline-block";
+      });
+  }
+
+  var boot = readUrlState();
+  state.mode = boot.mode;
+  state.genres = boot.genres;
+  state.sort = boot.sort;
+  state.query = boot.q;
+  input.value = boot.q;
+  syncChipUi();
+  syncUrl(false);
+  renderHistory();
+  render();
+  if (boot.mode === "fav") { loadFavorites(); }
+  else if (boot.q) { runRemote(boot.q); }
+  else { loadRecent(boot.mode); }
+  loadMeta();
+
+  window.addEventListener("popstate", applyUrlState);
+})();
+</script>
+</body>
+</html>

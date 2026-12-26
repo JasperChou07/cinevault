@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FocusDesk · 专注工具箱</title>
+<meta name="description" content="一个轻量的专注工具：番茄计时器与待办清单，数据保存在本地浏览器。" />
+<style>
+  :root {
+    --bg: #f3f5fa;
+    --bg-glow: #e6ebff;
+    --card: #ffffff;
+    --ink: #1b1f2a;
+    --ink-2: #5b6478;
+    --ink-3: #9aa3b5;
+    --line: #e6e9f2;
+    --accent: #4f5bd5;
+    --accent-2: #7c5cff;
+    --accent-soft: #eef0ff;
+    --teal: #12a594;
+    --teal-soft: #e4f7f3;
+    --danger: #e5484d;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(27,31,42,.04), 0 12px 32px rgba(27,31,42,.07);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 420px at 8% -8%, var(--bg-glow) 0%, transparent 62%),
+      radial-gradient(700px 380px at 100% 0%, #f2e9ff 0%, transparent 58%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
+  }
+
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 44px 22px 64px;
+  }
+
+  header.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .logo {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center;
+    box-shadow: 0 8px 20px rgba(79,91,213,.28);
+    flex: 0 0 auto;
+  }
+  .logo svg { width: 22px; height: 22px; }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -.02em;
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+
+  .today {
+    font-size: 13px;
+    color: var(--ink-2);
+    background: rgba(255,255,255,.72);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 14px;
+    backdrop-filter: blur(6px);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 22px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 26px;
+  }
+
+  .card-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .card-title h2 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: -.01em;
+  }
+  .card-title span { font-size: 12px; color: var(--ink-3); }
+
+  /* ---------- 番茄钟 ---------- */
+  .modes {
+    display: flex;
+    gap: 6px;
+    background: #f5f6fb;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 26px;
+  }
+  .modes button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 13px;
+    padding: 9px 6px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .modes button:hover { color: var(--ink); }
+  .modes button.active {
+    background: var(--card);
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(27,31,42,.1);
+  }
+
+  .dial {
+    position: relative;
+    width: 100%;
+    max-width: 264px;
+    margin: 0 auto 26px;
+    aspect-ratio: 1 / 1;
+    display: grid;
+    place-items: center;
+  }
+  .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial .track { stroke: #eef0f7; }
+  .dial .bar {
+    stroke: url(#grad);
+    stroke-linecap: round;
+    transition: stroke-dashoffset .25s linear;
+  }
+
+  .dial-inner { position: relative; text-align: center; }
+  .clock {
+    font-variant-numeric: tabular-nums;
+    font-size: 46px;
+    font-weight: 600;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+  }
+  .dial-label {
+    font-size: 12px;
+    color: var(--ink-3);
+    letter-spacing: .12em;
+    margin-top: 6px;
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .btn {
+    border: 0;
+    font: inherit;
+    font-size: 14px;
+    border-radius: 11px;
+    padding: 12px 26px;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 8px 18px rgba(79,91,213,.26);
+    font-weight: 600;
+    min-width: 132px;
+  }
+  .btn-primary:hover { box-shadow: 0 10px 22px rgba(79,91,213,.34); }
+  .btn-ghost {
+    background: #f5f6fb;
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+  }
+  .btn-ghost:hover { background: #eef0f9; color: var(--ink); }
+
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 26px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--line);
+  }
+  .stat { text-align: center; }
+  .stat b {
+    display: block;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat small { font-size: 11.5px; color: var(--ink-3); }
+
+  /* ---------- 待办 ---------- */
+  .add-row { display: flex; gap: 9px; margin-bottom: 18px; }
+  .add-row input[type="text"] {
+    flex: 1;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: #fafbfe;
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .add-row input[type="text"]::placeholder { color: var(--ink-3); }
+  .add-row input[type="text"]:focus {
+    border-color: #c3c9ee;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(79,91,213,.1);
+  }
+  .add-row .btn-add {
+    border: 0;
+    width: 44px;
+    border-radius: 11px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .18s ease;
+  }
+  .add-row .btn-add:hover { background: #333a4d; }
+
+  .filters {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .filters button {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .filters button:hover { color: var(--ink-2); background: #f5f6fb; }
+  .filters button.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .filters .spacer { flex: 1; }
+  .filters .clear {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    padding: 6px 4px;
+  }
+  .filters .clear:hover { color: var(--danger); }
+
+  ul.todos { list-style: none; margin: 0; padding: 0; }
+
+  ul.todos li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 2px;
+    border-bottom: 1px solid #f1f3f9;
+    animation: rise .22s ease both;
+  }
+  ul.todos li:last-child { border-bottom: 0; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .check {
+    flex: 0 0 auto;
+    width: 20px; height: 20px;
+    border-radius: 6px;
+    border: 1.5px solid #cfd5e6;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .check svg { width: 12px; height: 12px; opacity: 0; color: #fff; transition: opacity .15s ease; }
+  li.done .check { background: var(--teal); border-color: var(--teal); }
+  li.done .check svg { opacity: 1; }
+
+  .todo-text {
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.5;
+    word-break: break-word;
+    transition: color .18s ease;
+  }
+  li.done .todo-text { color: var(--ink-3); text-decoration: line-through; }
+
+  .del {
+    border: 0;
+    background: transparent;
+    color: #c3c9d8;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    line-height: 0;
+    opacity: 0;
+    transition: all .15s ease;
+  }
+  ul.todos li:hover .del { opacity: 1; }
+  .del:hover { color: var(--danger); background: #fdf0f0; }
+  .del svg { width: 15px; height: 15px; }
+
+  .empty {
+    text-align: center;
+    color: var(--ink-3);
+    font-size: 13px;
+    padding: 34px 0 26px;
+  }
+  .empty svg { width: 34px; height: 34px; display: block; margin: 0 auto 10px; opacity: .5; }
+
+  .progress-line {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .progress-line .bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 99px;
+    background: #f0f2f9;
+    overflow: hidden;
+  }
+  .progress-line .bar i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--teal), #4ecdc4);
+    transition: width .3s ease;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+    .wrap { padding: 30px 16px 48px; }
+    .card { padding: 22px 18px; }
+    .clock { font-size: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path d="M12 9v4l2.5 2.5"></path>
+          <path d="M9 2h6"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>FocusDesk</h1>
+        <p>番茄专注 · 待办清单</p>
+      </div>
+    </div>
+    <div class="today" id="today"></div>
+  </header>
+
+  <div class="grid">
+
+    <!-- 番茄钟 -->
+    <section class="card" aria-label="番茄专注计时器">
+      <div class="card-title">
+        <h2>专注计时</h2>
+        <span id="roundInfo">第 1 轮</span>
+      </div>
+
+      <div class="modes" role="tablist" aria-label="计时模式">
+        <button class="active" data-mode="focus" role="tab" aria-selected="true">专注</button>
+        <button data-mode="short" role="tab" aria-selected="false">短休息</button>
+        <button data-mode="long" role="tab" aria-selected="false">长休息</button>
+      </div>
+
+      <div class="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4f5bd5" />
+              <stop offset="100%" stop-color="#9b6bff" />
+            </linearGradient>
+          </defs>
+          <circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="12" />
+          <circle class="bar" id="ring" cx="100" cy="100" r="88" fill="none" stroke-width="12"
+                  stroke-dasharray="552.9" stroke-dashoffset="0" />
+        </svg>
+        <div class="dial-inner">
+          <div class="clock" id="clock">25:00</div>
+          <div class="dial-label" id="clockLabel">FOCUS</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-primary" id="startBtn">开始专注</button>
+        <button class="btn btn-ghost" id="resetBtn">重置</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="doneCount">0</b><small>已完成番茄</small></div>
+        <div class="stat"><b id="focusMinutes">0</b><small>专注分钟</small></div>
+        <div class="stat"><b id="todoDone">0</b><small>完成任务</small></div>
+      </div>
+    </section>
+
+    <!-- 待办 -->
+    <section class="card" aria-label="待办清单">
+      <div class="card-title">
+        <h2>待办清单</h2>
+        <span id="todoMeta">0 / 0</span>
+      </div>
+
+      <div class="add-row">
+        <input type="text" id="todoInput" placeholder="今天要完成什么？" maxlength="120" autocomplete="off" />
+        <button class="btn-add" id="addBtn" aria-label="添加任务">+</button>
+      </div>
+
+      <div class="filters">
+        <button class="active" data-filter="all">全部</button>
+        <button data-filter="active">进行中</button>
+        <button data-filter="done">已完成</button>
+        <span class="spacer"></span>
+        <button class="clear" id="clearDone">清除已完成</button>
+      </div>
+
+      <ul class="todos" id="todoList"></ul>
+
+      <div class="progress-line">
+        <span>完成度</span>
+        <div class="bar"><i id="progressBar"></i></div>
+        <span id="progressPct">0%</span>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>数据仅保存在当前浏览器本地 · FocusDesk</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LS_TODOS = "focusdesk.todos.v1";
+  var LS_STATS = "focusdesk.stats.v1";
+
+  /* ---------------- 基础工具 ---------------- */
+  function load(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+  /* ---------------- 日期 ---------------- */
+  var todayEl = document.getElementById("today");
+  var now = new Date();
+  var weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  todayEl.textContent = (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · " + weekdays[now.getDay()];
+
+  /* ---------------- 番茄钟 ---------------- */
+  var MODES = {
+    focus: { label: "专注", minutes: 25, tag: "FOCUS", cta: "开始专注" },
+    short: { label: "短休息", minutes: 5, tag: "BREAK", cta: "开始休息" },
+    long:  { label: "长休息", minutes: 15, tag: "LONG BREAK", cta: "开始休息" }
+  };
+
+  var mode = "focus";
+  var totalMs = MODES.focus.minutes * 60000;
+  var remainingMs = totalMs;
+  var endAt = null;
+  var ticker = null;
+  var running = false;
+
+  var stats = load(LS_STATS, { completed: 0, focusMinutes: 0 });
+
+  var clockEl = document.getElementById("clock");
+  var labelEl = document.getElementById("clockLabel");
+  var ringEl = document.getElementById("ring");
+  var startBtn = document.getElementById("startBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var roundInfo = document.getElementById("roundInfo");
+  var doneCountEl = document.getElementById("doneCount");
+  var focusMinutesEl = document.getElementById("focusMinutes");
+  var todoDoneEl = document.getElementById("todoDone");
+  var modeButtons = document.querySelectorAll(".modes button");
+
+  var CIRC = 2 * Math.PI * 88; // 552.92
+
+  function renderClock() {
+    var left = Math.max(0, remainingMs);
+    var totalSec = Math.ceil(left / 1000);
+    var m = Math.floor(totalSec / 60);
+    var s = totalSec % 60;
+    var text = pad(m) + ":" + pad(s);
+    clockEl.textContent = text;
+
+    var progress = totalMs > 0 ? left / totalMs : 0;
+    ringEl.style.strokeDashoffset = String(CIRC * (1 - progress));
+
+    document.title = running
+      ? text + " · " + MODES[mode].label + " · FocusDesk"
+      : "FocusDesk · 专注工具箱";
+  }
+
+  function renderStats() {
+    doneCountEl.textContent = stats.completed;
+    focusMinutesEl.textContent = stats.focusMinutes;
+    roundInfo.textContent = "第 " + (stats.completed + 1) + " 轮";
+  }
+
+  function stopTicker() {
+    if (ticker) { clearInterval(ticker); ticker = null; }
+  }
+
+  function tick() {
+    remainingMs = endAt - Date.now();
+    if (remainingMs <= 0) {
+      remainingMs = 0;
+      renderClock();
+      finishSession();
+      return;
+    }
+    renderClock();
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    endAt = Date.now() + remainingMs;
+    startBtn.textContent = "暂停";
+    ticker = setInterval(tick, 200);
+    renderClock();
+  }
+
+  function pause() {
+    if (!running) return;
+    running = false;
+    stopTicker();
+    remainingMs = Math.max(0, endAt - Date.now());
+    startBtn.textContent = "继续";
+    renderClock();
+  }
+
+  function reset() {
+    running = false;
+    stopTicker();
+    totalMs = MODES[mode].minutes * 60000;
+    remainingMs = totalMs;
+    startBtn.textContent = MODES[mode].cta;
+    renderClock();
+  }
+
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      [0, 0.18].forEach(function (offset) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.16);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + offset);
+        osc.stop(ctx.currentTime + offset + 0.18);
+      });
+      setTimeout(function () { ctx.close(); }, 1200);
+    } catch (e) {}
+  }
+
+  function finishSession() {
+    stopTicker();
+    running = false;
+
+    if (mode === "focus") {
+      stats.completed += 1;
+      stats.focusMinutes += MODES.focus.minutes;
+      save(LS_STATS, stats);
+      renderStats();
+    }
+
+    beep();
+
+    var nextMode = mode === "focus"
+      ? (stats.completed > 0 && stats.completed % 4 === 0 ? "long" : "short")
+      : "focus";
+
+    setMode(nextMode);
+    startBtn.textContent = MODES[nextMode].cta;
+  }
+
+  function setMode(next) {
+    mode = next;
+    totalMs = MODES[mode].minutes * 60000;
+    remainingMs = totalMs;
+    labelEl.textContent = MODES[mode].tag;
+    modeButtons.forEach(function (btn) {
+      var on = btn.getAttribute("data-mode") === next;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    ringEl.style.strokeDashoffset = "0";
+    renderClock();
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (running) { pause(); } else { start(); }
+  });
+  resetBtn.addEventListener("click", reset);
+
+  modeButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var next = btn.getAttribute("data-mode");
+      if (next === mode && !running) { reset(); return; }
+      running = false;
+      stopTicker();
+      setMode(next);
+      startBtn.textContent = MODES[next].cta;
+    });
+  });
+
+  setMode("focus");
+  renderStats();
+
+  /* ---------------- 待办清单 ---------------- */
+  var todos = load(LS_TODOS, []);
+  if (!Array.isArray(todos)) todos = [];
+
+  var listEl = document.getElementById("todoList");
+  var inputEl = document.getElementById("todoInput");
+  var addBtn = document.getElementById("addBtn");
+  var metaEl = document.getElementById("todoMeta");
+  var progressBar = document.getElementById("progressBar");
+  var progressPct = document.getElementById("progressPct");
+  var clearDoneBtn = document.getElementById("clearDone");
+  var filterButtons = document.querySelectorAll(".filters [data-filter]");
+  var filter = "all";
+
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  var DEL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+  var EMPTY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>';
+
+  function persist() { save(LS_TODOS, todos); }
+
+  function renderTodos() {
+    var total = todos.length;
+    var done = todos.filter(function (t) { return t.done; }).length;
+
+    metaEl.textContent = done + " / " + total;
+    todoDoneEl.textContent = done;
+
+    var pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    progressBar.style.width = pct + "%";
+    progressPct.textContent = pct + "%";
+
+    var visible = todos.filter(function (t) {
+      if (filter === "active") return !t.done;
+      if (filter === "done") return t.done;
+      return true;
+    });
+
+    listEl.innerHTML = "";
+
+    if (visible.length === 0) {
+      var empty = document.createElement("li");
+      empty.className = "empty";
+      empty.style.borderBottom = "0";
+      empty.style.display = "block";
+      empty.innerHTML = EMPTY_SVG + (total === 0 ? "还没有任务，添加一个开始吧" : "这个分类下暂时没有任务");
+      listEl.appendChild(empty);
+      return;
+    }
+
+    visible.forEach(function (todo) {
+      var li = document.createElement("li");
+      if (todo.done) li.classList.add("done");
+
+      var check = document.createElement("button");
+      check.className = "check";
+      check.type = "button";
+      check.setAttribute("aria-label", todo.done ? "标记为未完成" : "标记为已完成");
+      check.innerHTML = CHECK_SVG;
+      check.addEventListener("click", function () { toggleTodo(todo.id); });
+
+      var text = document.createElement("span");
+      text.className = "todo-text";
+      text.textContent = todo.text;
+
+      var del = document.createElement("button");
+      del.className = "del";
+      del.type = "button";
+      del.setAttribute("aria-label", "删除任务");
+      del.innerHTML = DEL_SVG;
+      del.addEventListener("click", function () { removeTodo(todo.id); });
+
+      li.appendChild(check);
+      li.appendChild(text);
+      li.appendChild(del);
+      listEl.appendChild(li);
+    });
+  }
+
+  function addTodo() {
+    var value = inputEl.value.trim();
+    if (!value) { inputEl.focus(); return; }
+    todos.unshift({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), text: value, done: false });
+    inputEl.value = "";
+    persist();
+    renderTodos();
+    inputEl.focus();
+  }
+
+  function toggleTodo(id) {
+    todos.forEach(function (t) { if (t.id === id) t.done = !t.done; });
+    persist();
+    renderTodos();
+  }
+
+  function removeTodo(id) {
+    todos = todos.filter(function (t) { return t.id !== id; });
+    persist();
+    renderTodos();
+  }
+
+  addBtn.addEventListener("click", addTodo);
+  inputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); addTodo(); }
+  });
+
+  clearDoneBtn.addEventListener("click", function () {
+    todos = todos.filter(function (t) { return !t.done; });
+    persist();
+    renderTodos();
+  });
+
+  filterButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      filter = btn.getAttribute("data-filter");
+      filterButtons.forEach(function (b) { b.classList.toggle("active", b === btn); });
+      renderTodos();
+    });
+  });
+
+  renderTodos();
+})();
+</script>
+</body>
+</html>
