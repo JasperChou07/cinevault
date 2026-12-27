@@ -247,6 +247,7 @@ async function fetchMovieDetail(id) {
   }
   detailFails = 0;
   const detail = {
+    rating: Number(data.rating && data.rating.value) || 0,
     year: Number(data.year) || 0,
     director: (data.directors || []).map(function (x) { return x && x.name; })
       .filter(Boolean).join(" / "),
@@ -278,6 +279,7 @@ async function enrichItems(items) {
       try { d = await fetchMovieDetail(m.id); }
       catch (e) { continue; }
       if (!d) continue;
+      if (d.rating && !m.rating) m.rating = d.rating;
       if (d.director) m.director = d.director;
       if (d.cast.length) m.cast = d.cast;
       if (d.genres.length) m.genres = d.genres;
