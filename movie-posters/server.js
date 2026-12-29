@@ -214,6 +214,42 @@ async function doubanTagSearch(q, page) {
   return Array.isArray(data.subjects) ? data.subjects : [];
 }
 
+/* Rexxar 移动搜索：返回热门精确匹配（含评分/海报/年份/卡司）。
+ * 云数据中心 IP 下豆瓣 web 搜索接口会被限流返回空，而 m.douban.com 的
+ * Rexxar 接口稳定可用，因此搜索优先走这里，web 联想仅作补充。 */
+const REXXAR_SEARCH = "https://m.douban.com/rexxar/api/v2/search";
+
+async function rexxarSearch(q) {
+  const url = REXXAR_SEARCH + "?q=" + encodeURIComponent(q);
+  const headers = Object.assign({}, DOUBAN_HEADERS, { "Referer": "https://m.douban.com/" });
+  const data = await upstreamJson(url, headers, 9000);
+  const items = (data && data.subjects && data.subjects.items) || [];
+  const out = [];
+  items.forEach(function (it) {
+    const t = it && it.target;
+    if (!t || !t.id || !t.title) return;
+    /* 只保留电影条目：Rexxar 综合搜索会混入书/音乐/片单，通过 uri 区分 */
+    if (!/\/movie\//.test(String(t.uri || ""))) return;
+    const sub = parseCollectionSubtitle(t);
+    out.push({
+      source: "douban",
+      id: String(t.id),
+      title: String(t.title).trim(),
+      en: "",
+      year: Number(t.year) || sub.year,
+      region: sub.region,
+      director: sub.director,
+      cast: sub.cast,
+      genres: sub.genres,
+      rating: Number(t.rating && t.rating.value) || 0,
+      tagline: "",
+      poster: t.cover_url ? "/api/poster?u=" + encodeURIComponent(t.cover_url) : "",
+      pageUrl: "https://movie.douban.com/subject/" + t.id + "/"
+    });
+  });
+  return out;
+}
+
 /* 详情接口：补齐导演、主演、类型、地区（榜单与标签检索都不返回这些字段） */
 const REXXAR_BASE = "https://m.douban.com/rexxar/api/v2/movie/";
 
@@ -313,11 +349,13 @@ function rankScore(m, q) {
 async function doubanSearch(q, page, kindHint) {
   const p = Math.max(1, Math.min(SEARCH_MAX_PAGES, page || 1));
   const pair = await Promise.all([
+    p === 1 ? rexxarSearch(q).catch(function () { return []; }) : Promise.resolve([]),
     p === 1 ? doubanSuggest(q).catch(function () { return []; }) : Promise.resolve([]),
     doubanTagSearch(q, p).catch(function () { return []; })
   ]);
-  const suggest = pair[0];
-  const tagged = pair[1];
+  const rexxar = pair[0];
+  const suggest = pair[1];
+  const tagged = pair[2];
 
   const rateById = new Map();
   tagged.forEach(function (x) {
@@ -326,6 +364,13 @@ async function doubanSearch(q, page, kindHint) {
 
   const seen = new Set();
   const items = [];
+
+  /* Rexxar 精确匹配优先：含评分/年份/海报，云 IP 下稳定不被限流 */
+  rexxar.forEach(function (m) {
+    if (!m || !m.id || seen.has(m.id)) return;
+    seen.add(m.id);
+    items.push(m);
+  });
 
   suggest.forEach(function (x) {
     if (!x || (x.type !== "movie" && x.type !== "tv") || !x.title) return;
@@ -434,9 +479,9 @@ async function doubanSearch(q, page, kindHint) {
 /* 豆瓣榜单：热门=热度排序(T) / 最新=最新上映(R) / 高分=评分最高(S)
  * U 是「综合排序」，结果与「最新」高度重合，因此热门改用真正的热度排序 */
 const RECENT_MODES = {
-  hot: { sort: "T", range: "7,10", label: "热度排序", note: "豆瓣标记热度最高" },
-  "new": { sort: "R", range: "6,10", label: "最新上映", note: "已开分新片，按上映时间" },
-  top: { sort: "S", range: "7,10", label: "评分最高", note: "豆瓣高分佳作" }
+  hot: { sort: "T", range: "7,10", label: "热度排序", note: "豆瓣标记热度最高", coll: "movie_hot_gaia" },
+  "new": { sort: "R", range: "6,10", label: "最新上映", note: "已开分新片，按上映时间", coll: "movie_latest" },
+  top: { sort: "S", range: "7,10", label: "评分最高", note: "豆瓣高分佳作", coll: "movie_top250" }
 };
 
 function mapDoubanSubject(x) {
@@ -476,19 +521,39 @@ async function doubanRecent(mode, genres, page) {
   const p = Math.max(1, Math.min(RECENT_MAX_PAGES, page || 1));
   const items = [];
   const seen = new Set();
+  let rawCount = 0;
 
-  /* 每页只取固定偏移的一批，保证无限滚动不会重复上一页的内容 */
-  const batch = await fetchRecentPage(mode, (p - 1) * RECENT_PAGE_SIZE, list);
-  const rawCount = batch.length;
-  batch.forEach(function (x) {
-    if (items.length >= RECENT_PAGE_SIZE) return;
-    if (!x || !x.id || !x.title) return;
-    if (!x.cover || DEFAULT_COVER.test(x.cover)) return;
-    const id = String(x.id);
-    if (seen.has(id)) return;
-    seen.add(id);
-    items.push(mapDoubanSubject(x));
-  });
+  /* 无类型筛选时优先走 Rexxar 片单集合：云 IP 下稳定不被限流，且返回导演/主演/类型。
+   * 集合不支持按类型筛选，故带类型时仍走 web 检索（本地网络可用）。 */
+  if (!list.length && conf.coll) {
+    try {
+      const coll = await doubanCollection(conf.coll, (p - 1) * RECENT_PAGE_SIZE);
+      rawCount = coll.length;
+      coll.forEach(function (m) {
+        if (items.length >= RECENT_PAGE_SIZE) return;
+        if (!m || !m.id || !m.title || !m.poster) return;
+        const id = String(m.id);
+        if (seen.has(id)) return;
+        seen.add(id);
+        items.push(m);
+      });
+    } catch (e) { /* 集合失败时降级到 web 检索 */ }
+  }
+
+  /* 集合为空/带类型筛选/失败：走 web new_search_subjects，本地直连可用 */
+  if (!items.length) {
+    const batch = await fetchRecentPage(mode, (p - 1) * RECENT_PAGE_SIZE, list);
+    rawCount = batch.length;
+    batch.forEach(function (x) {
+      if (items.length >= RECENT_PAGE_SIZE) return;
+      if (!x || !x.id || !x.title) return;
+      if (!x.cover || DEFAULT_COVER.test(x.cover)) return;
+      const id = String(x.id);
+      if (seen.has(id)) return;
+      seen.add(id);
+      items.push(mapDoubanSubject(x));
+    });
+  }
 
   return {
     provider: "douban",
@@ -578,10 +643,10 @@ const providerReady = new Promise(function (resolve) { providerReadyResolve = re
 
 async function probeDouban() {
   try {
-    const data = await getJson(doubanQuery("test"), {
-      "User-Agent": UA, "Referer": DOUBAN_REFERER
-    }, 5000);
-    probeState.douban = Array.isArray(data) ? "up" : "bad";
+    /* 用 Rexxar 片单集合探测：web 搜索接口限流时会返回空数组，仅凭 Array.isArray
+     * 会误报 healthy。集合是榜单/搜索的主数据源，非空才代表豆瓣真正可用。 */
+    const list = await doubanCollection("movie_hot_gaia", 0);
+    probeState.douban = (Array.isArray(list) && list.length > 0) ? "up" : "empty";
   } catch (e) {
     probeState.douban = "down:" + (e.name === "AbortError" ? "timeout" : e.message);
   }
